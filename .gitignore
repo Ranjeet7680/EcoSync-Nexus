@@ -1,0 +1,32 @@
+# Environment & Secrets
+.env
+**/.env
+.env.local
+**/.env.local
+.env.*.local
+**/.env.*.local
+
+# Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Python
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Logs
+*.log

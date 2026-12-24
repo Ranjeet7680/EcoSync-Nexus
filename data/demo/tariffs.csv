@@ -1,0 +1,5 @@
+tariff_id,period,start_minute,end_minute,import_inr_per_kwh,export_inr_per_kwh
+INR-DEMO,overnight,0,360,5,0
+INR-DEMO,day,360,1080,7,0
+INR-DEMO,peak,1080,1320,9,0
+INR-DEMO,overnight,1320,1440,5,0

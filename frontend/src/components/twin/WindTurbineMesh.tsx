@@ -1,0 +1,146 @@
+import React, { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { getTwinTextures } from "./twinTextures";
+
+interface WindTurbineMeshProps {
+  selected: boolean;
+  windSpeedMs: number;
+  windKw: number;
+  reducedMotion: boolean;
+  onSelect: () => void;
+}
+
+export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
+  selected,
+  windSpeedMs,
+  windKw,
+  reducedMotion,
+  onSelect,
+}) => {
+  const rotorRef = useRef<THREE.Group>(null);
+  const tex = useMemo(() => getTwinTextures(), []);
+
+  // Aerodynamic tapered airfoil blade geometry
+  const bladeGeo = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.quadraticCurveTo(0.09, 0.25, 0.06, 1.0);
+    shape.lineTo(0.015, 2.05);
+    shape.lineTo(-0.025, 2.05);
+    shape.lineTo(-0.045, 0.35);
+    shape.quadraticCurveTo(-0.04, 0.1, 0, 0);
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.032,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    });
+    geo.translate(0, 0, -0.016);
+    return geo;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      bladeGeo.dispose();
+    };
+  }, [bladeGeo]);
+
+  const effectiveSpeed = Math.max(1.2, windSpeedMs + windKw * 0.4);
+  const angularVel = effectiveSpeed * 0.42;
+
+  useFrame((_, delta) => {
+    if (rotorRef.current && !reducedMotion) {
+      rotorRef.current.rotation.z -= delta * angularVel;
+    }
+  });
+
+  return (
+    <group
+      position={[-5.75, 0, -2.95]}
+      rotation={[0, 0.52, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+    >
+      {/* Octagonal Reinforced Concrete Foundation Pad */}
+      <mesh position={[0, 0.11, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.68, 0.78, 0.22, 8]} />
+        <meshStandardMaterial color="#475569" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.25, 0]} castShadow>
+        <cylinderGeometry args={[0.32, 0.38, 0.08, 16]} />
+        <meshStandardMaterial color="#64748B" metalness={0.6} roughness={0.35} />
+      </mesh>
+
+      {/* Tapered Tubular Metallic Steel Mast */}
+      <mesh position={[0, 2.85, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.11, 0.22, 5.18, 20]} />
+        <meshStandardMaterial
+          map={tex.brushedMetalMap}
+          color={selected ? "#BAE6FD" : "#E2E8F0"}
+          emissive={selected ? "#06D6F5" : "#000000"}
+          emissiveIntensity={selected ? 0.22 : 0}
+          metalness={0.58}
+          roughness={0.3}
+        />
+      </mesh>
+
+      {/* Base Technician Access Door */}
+      <mesh position={[0, 0.58, 0.2]} castShadow>
+        <boxGeometry args={[0.16, 0.42, 0.06]} />
+        <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.35} />
+      </mesh>
+
+      {/* Nacelle & Generator Housing at Top */}
+      <group position={[0, 5.46, 0]}>
+        {/* Yaw Collar */}
+        <mesh position={[0, -0.08, 0]}>
+          <cylinderGeometry args={[0.14, 0.14, 0.14, 16]} />
+          <meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.3} />
+        </mesh>
+        {/* Streamlined Nacelle Body */}
+        <mesh position={[0, 0.06, -0.18]} castShadow>
+          <boxGeometry args={[0.36, 0.34, 0.88]} />
+          <meshStandardMaterial
+            color={selected ? "#BAE6FD" : "#F1F5F9"}
+            metalness={0.45}
+            roughness={0.28}
+          />
+        </mesh>
+        {/* Rear Generator Cooling Vents & Aviation Beacon */}
+        <mesh position={[0, 0.06, -0.64]}>
+          <boxGeometry args={[0.3, 0.24, 0.06]} />
+          <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.26, -0.45]}>
+          <sphereGeometry args={[0.035, 10, 10]} />
+          <meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={1.2} />
+        </mesh>
+
+        {/* Rotating 3-Blade Hub */}
+        <group ref={rotorRef} position={[0, 0.06, 0.32]}>
+          {/* Aerodynamic Spinner Nose Cone */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <coneGeometry args={[0.17, 0.42, 18]} />
+            <meshStandardMaterial color={selected ? "#10B981" : "#E2E8F0"} metalness={0.5} roughness={0.25} />
+          </mesh>
+          {[0, 1, 2].map((b) => (
+            <group key={b} rotation={[0, 0, (b * Math.PI * 2) / 3]}>
+              <mesh geometry={bladeGeo} position={[0, 0.06, 0]} rotation={[0.08, 0.14, 0]} castShadow>
+                <meshStandardMaterial
+                  color={selected ? "#E0F2FE" : "#F8FAFC"}
+                  metalness={0.22}
+                  roughness={0.22}
+                />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      </group>
+    </group>
+  );
+};

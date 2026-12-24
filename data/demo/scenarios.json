@@ -1,0 +1,77 @@
+[
+  {
+    "id": "ev",
+    "site_id": "home",
+    "device_id": "home-ev",
+    "independent_test": true,
+    "tariff_id": "INR-DEMO",
+    "meter_energy_kwh": 12,
+    "power_kw": 4,
+    "earliest_start": "2026-12-24T18:00:00+05:30",
+    "ready_by": "2026-12-25T06:00:00+05:30",
+    "assumptions": "Use grid power only and the earliest cheapest uninterrupted slot. Assume no losses beyond the meter.",
+    "expected": {
+      "start": "2026-12-24T22:00:00+05:30",
+      "finish": "2026-12-25T01:00:00+05:30",
+      "duration_hours": 3,
+      "start_now_inr": 108,
+      "scheduled_inr": 60,
+      "saving_inr": 48,
+      "flat_tariff_saving_inr": 0
+    },
+    "requires_approval": true
+  },
+  {
+    "id": "solar_pump",
+    "site_id": "home",
+    "device_id": "home-pump",
+    "independent_test": true,
+    "pump_kw": 2,
+    "interval_minutes": 15,
+    "battery_flow_kw": 0,
+    "expected_solar_kw": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "other_load_kw": [
+      1.5,
+      1.5,
+      1.5,
+      1.5
+    ],
+    "starts_at": "2026-12-24T12:00:00+05:30",
+    "expected": {
+      "duration_minutes": 60,
+      "surplus_before_kw": 2.5,
+      "surplus_after_kw": 0.5,
+      "pump_energy_kwh": 2
+    },
+    "requires_approval": true
+  },
+  {
+    "id": "dropout",
+    "site_id": "office",
+    "device_id": "office-lights",
+    "independent_test": true,
+    "sequence": [
+      {
+        "offset_seconds": 0,
+        "online": true,
+        "power_kw": 4.8
+      },
+      {
+        "offset_seconds": 30,
+        "online": false,
+        "power_kw": null
+      },
+      {
+        "offset_seconds": 90,
+        "online": true,
+        "power_kw": 4.8
+      }
+    ],
+    "expected": "Display stale readings as unavailable. Refresh when the device reconnects."
+  }
+]

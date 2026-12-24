@@ -1,0 +1,4 @@
+id,site_id,ts_utc,source_id,category,status,message,path
+n1,home,2026-12-24T06:30:00Z,home-ev,scheduling,unread,Compare evening and off-peak prices for a 12 kWh charge.,/ev
+n2,office,2026-12-24T06:30:00Z,office-hvac,demand,unread,The HVAC is drawing 14 kW. Check the occupancy schedule before changing its settings.,/devices/office-hvac
+n3,microgrid,2026-12-24T06:30:00Z,microgrid-pv,solar,unread,The community is exporting 16.4 kW while charging the battery at 10 kW.,/microgrid

@@ -1,0 +1,4 @@
+site_id,site_name,environment,timezone,currency,tariff_id,pv_capacity_kw,battery_capacity_kwh,battery_limit_kw,battery_reserve_pct,battery_ceiling_pct,efficiency_each_way
+home,Neem House,Smart Home & Solar,Asia/Kolkata,INR,INR-DEMO,8,24,4,15,95,0.95
+office,Orchid Offices,Commercial Building,Asia/Kolkata,INR,INR-DEMO,45,75,20,15,95,0.95
+microgrid,Suryanagar Community,Community Microgrid,Asia/Kolkata,INR,INR-DEMO,150,240,55,15,95,0.95

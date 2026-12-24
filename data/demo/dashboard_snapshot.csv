@@ -1,0 +1,4 @@
+site_id,ts_utc,load_kw,solar_kw,battery_soc_pct,battery_charge_kw,battery_discharge_kw,grid_import_kw,grid_export_kw,connected_count,device_count,grid_independence_last_30d_pct,december_cost_through_23_inr,december_run_rate_estimate_inr,baseline_holdout_mae_kw
+home,2026-12-24T06:30:00Z,4.32,6.42,78,0,0,0,2.1,16,16,83.69,773.02,1041.89,0.3704
+office,2026-12-24T06:30:00Z,48.6,32.4,64,0,0,16.2,0,16,16,34.9,49886.44,67238.24,0.7249
+microgrid,2026-12-24T06:30:00Z,86.4,112.8,72,10,0,0,16.4,16,16,32.34,190409.18,256638.46,4.8485

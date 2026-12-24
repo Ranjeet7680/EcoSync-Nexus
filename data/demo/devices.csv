@@ -1,0 +1,49 @@
+site_id,device_id,device_name,zone,role,controllable,online,snapshot_kw
+home,home-ev,EV charger,Garage,load,1,1,0
+home,home-hvac,Living room AC,Living room,load,1,1,1.4
+home,home-pump,Water pump,Utility,load,1,1,0
+home,home-heater,Water heater,Bathroom,load,1,1,0
+home,home-fridge,Refrigerator,Kitchen,load,0,1,0.14
+home,home-lights,LED lighting,Common areas,load,1,1,0.1
+home,home-fans,Ceiling fans,Common areas,load,1,1,0.12
+home,home-router,Wi-Fi router,Study,load,0,1,0.02
+home,home-washer,Washing machine,Utility,load,1,1,0.45
+home,home-hob,Induction hob,Kitchen,load,0,1,1.5
+home,home-tv,Television,Living room,load,0,1,0.08
+home,home-workstation,Workstation,Study,load,0,1,0.21
+home,home-dishwasher,Dishwasher,Kitchen,load,1,1,0.2
+home,home-other,Other sockets,Common areas,load,0,1,0.1
+home,home-pv,Solar inverter,Rooftop,solar,0,1,6.42
+home,home-battery,Battery storage,Energy room,battery,0,1,0
+office,office-ev,EV charger,Parking,load,1,1,4
+office,office-hvac,Central HVAC,Plant room,load,1,1,14
+office,office-pump,Water pump,Plant room,load,1,1,0
+office,office-heater,Water heater,Pantry,load,1,1,1.2
+office,office-cooling,Server cooling,Server room,load,0,1,3.2
+office,office-lights,Office lights,Office floor,load,1,1,4.8
+office,office-fans,Ventilation,Office floor,load,1,1,2.1
+office,office-servers,Server racks,Server room,load,0,1,3
+office,office-lift,Lift,Core,load,0,1,1.8
+office,office-cafe,Cafe appliances,Pantry,load,0,1,1.6
+office,office-east,East workstations,East wing,load,0,1,3.4
+office,office-west,West workstations,West wing,load,0,1,4.2
+office,office-meeting,Meeting rooms,Conference wing,load,0,1,3.6
+office,office-other,Other sockets,Office floor,load,0,1,1.7
+office,office-pv,Solar inverter,Rooftop,solar,0,1,32.4
+office,office-battery,Battery storage,Energy room,battery,0,1,0
+microgrid,microgrid-north,North homes,North,load,0,1,17.2
+microgrid,microgrid-east,East homes,East,load,0,1,15.3
+microgrid,microgrid-west,West homes,West,load,0,1,16.4
+microgrid,microgrid-market,Market block,Market,load,0,1,9.2
+microgrid,microgrid-hall,Community hall,Central,load,0,1,5.7
+microgrid,microgrid-ev,EV charging bay,Parking,load,1,1,4
+microgrid,microgrid-pump,Water pump,Waterworks,load,1,1,0
+microgrid,microgrid-school,School,East,load,0,1,4.5
+microgrid,microgrid-clinic,Clinic,Central,load,0,1,2.4
+microgrid,microgrid-cold,Cold storage,Market,load,0,1,3.2
+microgrid,microgrid-lights,Street lights,Roads,load,1,1,1.1
+microgrid,microgrid-treatment,Water treatment,Waterworks,load,0,1,2.1
+microgrid,microgrid-shops,Shops,Market,load,0,1,3.6
+microgrid,microgrid-other,Common areas,Central,load,0,1,1.7
+microgrid,microgrid-pv,Solar inverter,Rooftop,solar,0,1,112.8
+microgrid,microgrid-battery,Battery storage,Energy room,battery,0,1,10
