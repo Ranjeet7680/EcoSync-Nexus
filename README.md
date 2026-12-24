@@ -10,10 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://ecosync-nexus-app.vercel.app"><strong>🚀 Live Vercel Deployment</strong></a> ·
   <a href="https://github.com/Ranjeet7680/EcoSync-Nexus/wiki"><strong>📚 Project Wiki</strong></a> ·
-  <a href="#-architecture--showcase"><strong>🏙️ 3D Digital Twin</strong></a> ·
-  <a href="#-quick-start-windows-powershell"><strong>⚡ Quick Start</strong></a> ·
-  <a href="#-energy-balance--simulation"><strong>🔋 Energy Balance</strong></a>
+  <a href="#visual-architecture--ai-showcase"><strong>🏙️ 3D Digital Twin</strong></a> ·
+  <a href="#quick-start-windows-powershell"><strong>⚡ Quick Start</strong></a> ·
+  <a href="#energy-balance--simulation"><strong>🔋 Energy Balance</strong></a>
 </p>
 
 ---
