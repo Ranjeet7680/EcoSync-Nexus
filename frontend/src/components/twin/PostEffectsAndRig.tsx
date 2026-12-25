@@ -10,12 +10,12 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { TwinNodeId } from "../Microgrid3DScene";
 
 export const NODE_FOCUS_TARGETS: Record<TwinNodeId, { target: [number, number, number]; camOffset: [number, number, number] }> = {
-  solar: { target: [-1.4, 4.1, -1.8], camOffset: [6.5, 4.4, 6.2] },
-  building: { target: [-1.2, 2.0, -1.2], camOffset: [9.8, 6.4, 9.6] },
-  battery: { target: [2.0, 0.7, 0.95], camOffset: [4.6, 3.2, 5.2] },
-  wind: { target: [-5.7, 3.2, -2.9], camOffset: [6.2, 3.4, 6.5] },
-  ev: { target: [4.1, 0.7, 1.45], camOffset: [4.8, 3.1, 5.2] },
-  grid: { target: [-5.5, 2.1, 2.4], camOffset: [6.0, 3.8, 6.2] },
+  solar: { target: [-1.4, 4.6, -1.8], camOffset: [6.8, 4.6, 6.4] },
+  building: { target: [-1.2, 2.4, -1.2], camOffset: [10.4, 6.8, 10.2] },
+  battery: { target: [2.0, 0.7, 0.95], camOffset: [4.8, 3.3, 5.4] },
+  wind: { target: [-5.7, 3.2, -2.9], camOffset: [6.4, 3.6, 6.6] },
+  ev: { target: [4.1, 0.7, 1.45], camOffset: [5.0, 3.2, 5.4] },
+  grid: { target: [-5.5, 2.1, 2.4], camOffset: [6.2, 3.9, 6.4] },
 };
 
 export const HDREnvironmentRig: React.FC<{ nightMode: boolean }> = ({ nightMode }) => {
@@ -23,7 +23,7 @@ export const HDREnvironmentRig: React.FC<{ nightMode: boolean }> = ({ nightMode 
 
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = nightMode ? 1.06 : 1.12;
+    gl.toneMappingExposure = nightMode ? 1.08 : 1.12;
   }, [gl, nightMode]);
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export const HDREnvironmentRig: React.FC<{ nightMode: boolean }> = ({ nightMode 
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = nightMode ? 0.45 : 0.78;
+    scene.environmentIntensity = nightMode ? 0.48 : 0.78;
     return () => {
       scene.environment = null;
       envRT.dispose();
@@ -51,7 +51,12 @@ export const SubtleBloomPost: React.FC<{ enabled: boolean }> = ({ enabled }) => 
     try {
       const comp = new EffectComposer(gl);
       const renderPass = new RenderPass(scene, camera);
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(size.width, size.height), 0.2, 0.36, 0.88);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, size.width), Math.max(1, size.height)),
+        0.18,
+        0.35,
+        0.88,
+      );
       const outputPass = new OutputPass();
       comp.addPass(renderPass);
       comp.addPass(bloomPass);
@@ -64,7 +69,7 @@ export const SubtleBloomPost: React.FC<{ enabled: boolean }> = ({ enabled }) => 
   }, [enabled, gl, scene, camera]);
 
   useEffect(() => {
-    if (composer) {
+    if (composer && size.width > 0 && size.height > 0) {
       composer.setSize(size.width, size.height);
     }
   }, [composer, size.width, size.height]);
@@ -75,9 +80,12 @@ export const SubtleBloomPost: React.FC<{ enabled: boolean }> = ({ enabled }) => 
     };
   }, [composer]);
 
-  useFrame(() => {
-    if (composer && enabled) {
+  useFrame((state) => {
+    // Always render a frame even when bloom is disabled or composer could not initialize
+    if (composer && enabled && state.size.width > 0 && state.size.height > 0) {
       composer.render();
+    } else {
+      state.gl.render(state.scene, state.camera);
     }
   }, 1);
 
@@ -101,10 +109,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({
 }) => {
   const { camera, size } = useThree();
   const animatingRef = useRef(false);
-  const desiredPosRef = useRef(new THREE.Vector3(13.5, 9.8, 14.2));
-  const desiredTargetRef = useRef(new THREE.Vector3(0, 1.1, 0));
+  const desiredPosRef = useRef(new THREE.Vector3(14.8, 10.6, 15.6));
+  const desiredTargetRef = useRef(new THREE.Vector3(-0.3, 1.35, -0.15));
 
-  // Responsive isometric auto-fit distance so complete model stays inside narrow mobile or wide desktop viewports
   const aspectScale = useMemo(() => {
     const aspect = size.width / Math.max(1, size.height);
     if (aspect < 0.85) return 1.55;
@@ -113,8 +120,8 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   }, [size.width, size.height]);
 
   const computeOverviewGoal = () => {
-    desiredTargetRef.current.set(-0.3, 1.35, -0.15);
-    desiredPosRef.current.set(14.8 * aspectScale, 10.6 * aspectScale, 15.6 * aspectScale);
+    desiredTargetRef.current.set(-0.3, 1.45, -0.15);
+    desiredPosRef.current.set(15.2 * aspectScale, 10.8 * aspectScale, 16.0 * aspectScale);
   };
 
   useEffect(() => {

@@ -398,8 +398,44 @@ export const ReportsPage: React.FC = () => {
 
   const s = previewQuery.data?.summary;
 
-  const downloadUrl = (fmt: "csv" | "xlsx" | "pdf") =>
-    `/api/sites/${activeSiteId}/reports/export?format=${fmt}&start_date=${startDate}&end_date=${endDate}`;
+  const handleDownload = async (fmt: "csv" | "xlsx" | "pdf") => {
+    const exportUrl = `/api/sites/${activeSiteId}/reports/export?format=${fmt}&start_date=${startDate}&end_date=${endDate}`;
+    try {
+      const res = await fetch(exportUrl);
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && !ct.includes("text/html")) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `ecosync-${activeSiteId}-${startDate}-to-${endDate}.${fmt}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+    } catch {
+      // fall through to client-side report export
+    }
+
+    const rows = previewQuery.data?.sample_rows || [];
+    if (fmt === "pdf") {
+      window.print();
+      return;
+    }
+    const header = "timestamp_utc,solar_kw,building_load_kw,grid_import_kw,grid_export_kw,battery_soc_pct";
+    const lines = rows.map(
+      (r) => `${r.timestamp_utc},${r.solar_kw},${r.building_load_kw},${r.grid_import_kw},${r.grid_export_kw},${r.battery_soc_pct}`,
+    );
+    const content = [header, ...lines].join("\n");
+    const mime = fmt === "csv" ? "text/csv;charset=utf-8;" : "application/vnd.ms-excel;charset=utf-8;";
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ecosync-${activeSiteId}-${startDate}-to-${endDate}.${fmt === "csv" ? "csv" : "xls"}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -437,15 +473,15 @@ export const ReportsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <a href={downloadUrl("csv")} download className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">
+          <button type="button" onClick={() => void handleDownload("csv")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-emerald-green/60">
             Download CSV
-          </a>
-          <a href={downloadUrl("xlsx")} download className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-electric-blue text-white font-label text-label-sm">
+          </button>
+          <button type="button" onClick={() => void handleDownload("xlsx")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-electric-blue text-white font-label text-label-sm hover:opacity-90">
             Download XLSX
-          </a>
-          <a href={downloadUrl("pdf")} download className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm">
+          </button>
+          <button type="button" onClick={() => void handleDownload("pdf")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm hover:opacity-90">
             Download PDF
-          </a>
+          </button>
         </div>
       </div>
 

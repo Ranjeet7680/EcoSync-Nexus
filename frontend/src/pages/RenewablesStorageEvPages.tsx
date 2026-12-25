@@ -449,7 +449,7 @@ export const EvChargingPage: React.FC = () => {
 };
 
 export const DigitalTwinPage: React.FC = () => {
-  const { snapshot, activeSite } = useEcoSync();
+  const { snapshot, activeSite, activeSiteId, sites, setActiveSite } = useEcoSync();
   const solar = snapshot?.solar_kw ?? 0;
   const wind = snapshot?.wind_kw ?? 0;
   const imp = snapshot?.grid_import_kw ?? 0;
@@ -474,6 +474,22 @@ export const DigitalTwinPage: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-mono-sm">
+            <div className="inline-flex items-center p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-1">
+              {sites.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => void setActiveSite(s.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                    activeSiteId === s.id
+                      ? "bg-emerald-green text-on-emerald-green"
+                      : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-ink"
+                  }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
             <span className="px-3 py-1 rounded-full bg-emerald-green/15 text-emerald-green border border-emerald-green/30">
               Supply {supply.toFixed(2)} kW = Sinks {demand.toFixed(2)} kW (Δ {residual.toFixed(2)} kW)
             </span>

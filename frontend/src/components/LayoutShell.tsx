@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import { useEcoSync } from "../context/EcoSyncContext";
 import { ALL_ROUTES, DESKTOP_RAIL_PRIMARY } from "../lib/routes";
@@ -379,18 +380,27 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
       </nav>
 
       {/* All 31 Modules Slide-Over Drawer */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex bg-black/60 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="All EcoSync Nexus modules"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div
-            className="w-full max-w-md h-full overflow-y-auto bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-5"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex bg-black/60 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="All EcoSync Nexus modules"
+            onClick={() => setDrawerOpen(false)}
           >
+            <motion.div
+              initial={{ x: -32 }}
+              animate={{ x: 0 }}
+              exit={{ x: -32 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="w-full max-w-md h-full overflow-y-auto bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-5"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-headline text-headline-sm">All EcoSync Nexus Modules</h2>
@@ -495,9 +505,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

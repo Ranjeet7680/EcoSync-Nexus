@@ -32,3 +32,4 @@ frontend/dist/
 *.log
 
 .vercel
+.env*

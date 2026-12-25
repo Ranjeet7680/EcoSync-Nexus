@@ -366,7 +366,7 @@ export const OverviewPage: React.FC = () => {
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-green" style={{ width: `${Math.max(10, solarPct)}%` }} />
+            <div className="h-full rounded-full bg-emerald-green transition-all duration-500" style={{ width: `${Math.max(10, solarPct)}%` }} />
           </div>
         </Link>
 
@@ -391,7 +391,7 @@ export const OverviewPage: React.FC = () => {
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-            <div className="h-full rounded-full bg-electric-blue" style={{ width: `${battPct}%` }} />
+            <div className="h-full rounded-full bg-electric-blue transition-all duration-500" style={{ width: `${battPct}%` }} />
           </div>
         </Link>
 

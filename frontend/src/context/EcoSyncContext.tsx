@@ -206,6 +206,10 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     if (!activeSiteId || isPreviewFallback) return;
+    const isLocalHost =
+      window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+    if (!isLocalHost && !import.meta.env.VITE_WS_URL) return;
+
     let ws: WebSocket | null = null;
     try {
       ws = new WebSocket(getWsTelemetryUrl(activeSiteId));

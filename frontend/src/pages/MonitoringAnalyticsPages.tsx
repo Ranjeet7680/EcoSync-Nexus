@@ -31,12 +31,13 @@ export const MonitoringPage: React.FC = () => {
       try {
         await apiFetch(`/api/sites/${activeSiteId}/tick?seconds=5`, { method: "POST" });
         qc.invalidateQueries({ queryKey: ["snapshot", activeSiteId] });
+        qc.invalidateQueries({ queryKey: ["monitoring-tel", activeSiteId, rangeKey] });
       } catch {
         // ignore transient tick errors
       }
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [activeSiteId, paused, qc]);
+  }, [activeSiteId, rangeKey, paused, qc]);
 
   const option: echarts.EChartsOption = useMemo(() => {
     const pts = telQuery.data?.points || [];

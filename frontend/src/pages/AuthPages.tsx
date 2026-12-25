@@ -4,7 +4,14 @@ import { motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import { useEcoSync } from "../context/EcoSyncContext";
 import { apiFetch } from "../lib/api";
-import { isFirebaseConfigured, signInWithFirebaseGoogle } from "../lib/firebase";
+import {
+  completeFirebaseGoogleRedirect,
+  isFirebaseConfigured,
+  mapFirebaseErrorMessage,
+  sendFirebasePasswordReset,
+  signInWithFirebaseEmail,
+  signInWithFirebaseGoogle,
+} from "../lib/firebase";
 
 const AuthHeader: React.FC<{ backTo: string }> = ({ backTo }) => {
   const { theme, toggleTheme } = useEcoSync();
@@ -195,6 +202,7 @@ export const LoadingPage: React.FC = () => {
 
 export const LoginPage: React.FC = () => {
   const { applyAuthSession } = useAuth();
+  const { pushToast } = useEcoSync();
   const navigate = useNavigate();
   const [email, setEmail] = useState("ranjeet.kumar@nexora.energy");
   const [password, setPassword] = useState("EcoSync#2026");
@@ -202,6 +210,30 @@ export const LoginPage: React.FC = () => {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    completeFirebaseGoogleRedirect()
+      .then(async (fbUser) => {
+        if (!active || !fbUser) return;
+        const res = await apiFetch<{ access_token: string; user: { full_name: string } }>("/api/auth/firebase-exchange", {
+          method: "POST",
+          body: JSON.stringify({
+            email: fbUser.email,
+            full_name: fbUser.full_name,
+            firebase_uid: fbUser.uid,
+          }),
+        });
+        await applyAuthSession(res.access_token);
+        navigate("/login-success", { state: { name: res.user.full_name } });
+      })
+      .catch((err) => {
+        if (active) setErrorMsg(mapFirebaseErrorMessage(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyAuthSession, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,6 +244,30 @@ export const LoginPage: React.FC = () => {
     }
     setLoading(true);
     try {
+      if (isFirebaseConfigured) {
+        try {
+          const fbUser = await signInWithFirebaseEmail(email, password, remember);
+          if (fbUser) {
+            const res = await apiFetch<{ access_token: string; user: { full_name: string } }>("/api/auth/firebase-exchange", {
+              method: "POST",
+              body: JSON.stringify({
+                email: fbUser.email,
+                full_name: fbUser.full_name,
+                firebase_uid: fbUser.uid,
+              }),
+            });
+            await applyAuthSession(res.access_token);
+            navigate("/login-success", { state: { name: res.user.full_name } });
+            return;
+          }
+        } catch (fbErr) {
+          // Allow demo credentials fallback if user hasn't provisioned demo account in Firebase project yet
+          if (email.toLowerCase() !== "ranjeet.kumar@nexora.energy") {
+            throw new Error(mapFirebaseErrorMessage(fbErr));
+          }
+        }
+      }
+
       const res = await apiFetch<{ access_token: string; user: { full_name: string } }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password, remember_me: remember }),
@@ -229,22 +285,38 @@ export const LoginPage: React.FC = () => {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const fbUser = await signInWithFirebaseGoogle();
-      if (!fbUser) {
-        throw new Error("Firebase Google popup unavailable in this environment; use email/password sign-in.");
+      if (isFirebaseConfigured) {
+        const fbUser = await signInWithFirebaseGoogle(remember);
+        if (fbUser?.redirected) return;
+        if (fbUser) {
+          const res = await apiFetch<{ access_token: string; user: { full_name: string } }>("/api/auth/firebase-exchange", {
+            method: "POST",
+            body: JSON.stringify({
+              email: fbUser.email,
+              full_name: fbUser.full_name,
+              firebase_uid: fbUser.uid,
+            }),
+          });
+          await applyAuthSession(res.access_token);
+          navigate("/login-success", { state: { name: res.user.full_name } });
+          return;
+        }
       }
+
+      // Demo OAuth exchange when Firebase Web keys are not provisioned in Vercel env
       const res = await apiFetch<{ access_token: string; user: { full_name: string } }>("/api/auth/firebase-exchange", {
         method: "POST",
         body: JSON.stringify({
-          email: fbUser.email,
-          full_name: fbUser.full_name,
-          firebase_uid: fbUser.uid,
+          email: "ranjeet.kumar@nexora.energy",
+          full_name: "Ranjeet Kumar",
+          firebase_uid: "demo-google-oauth",
         }),
       });
       await applyAuthSession(res.access_token);
+      pushToast("Signed in via EcoSync Demo Google OAuth", "success");
       navigate("/login-success", { state: { name: res.user.full_name } });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Google sign-in could not complete.");
+      setErrorMsg(mapFirebaseErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -716,13 +788,16 @@ export const ForgotPasswordPage: React.FC = () => {
     setErrorMsg(null);
     setLoading(true);
     try {
+      if (isFirebaseConfigured) {
+        await sendFirebasePasswordReset(email);
+      }
       const res = await apiFetch<{ demo_reset_code: string | null }>("/api/auth/forgot-password", {
         method: "POST",
         body: JSON.stringify({ email }),
       });
       navigate("/reset-password", { state: { email, demoCode: res.demo_reset_code || "" } });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not send recovery code.");
+      setErrorMsg(mapFirebaseErrorMessage(err));
     } finally {
       setLoading(false);
     }

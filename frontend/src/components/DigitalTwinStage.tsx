@@ -1,6 +1,7 @@
 import React, { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { useEcoSync } from "../context/EcoSyncContext";
 import type { PowerSnapshot } from "../types/api";
 import type { TwinNodeId } from "./Microgrid3DScene";
 
@@ -46,6 +47,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   selectedNode: controlledNode,
   onSelectNode: controlledOnSelect,
 }) => {
+  const { activeSiteId, activeSite } = useEcoSync();
   const [internalNode, setInternalNode] = useState<TwinNodeId>("solar");
   const selectedNode = controlledNode ?? internalNode;
   const setSelectedNode = controlledOnSelect ?? setInternalNode;
@@ -115,13 +117,23 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
       icon: "battery_charging_full",
     },
     building: {
-      title: "Neem House Smart Envelope",
+      title:
+        activeSiteId === "office"
+          ? "Orchid Offices · Commercial Envelope"
+          : activeSiteId === "microgrid"
+            ? `${activeSite?.name || "Suryanagar Community"} · Microgrid Campus`
+            : "Neem House Smart Envelope",
       status: `${snapshot?.online_devices_count ?? 14}/${snapshot?.total_devices_count ?? 16} Nodes Active`,
-      desc: "2-Storey Luxury Home · HVAC, Appliances, Smart Lighting",
+      desc:
+        activeSiteId === "office"
+          ? "3-Storey Glass Corporate Campus · Chillers, Atrium, LED Bays"
+          : activeSiteId === "microgrid"
+            ? "Community Microgrid Cluster · Shared PV, BESS & EV Fleet"
+            : "2-Storey Luxury Home · HVAC, Appliances, Smart Lighting",
       metric: `${loadKw.toFixed(2)} kW Load`,
       route: "/devices",
-      label: "House",
-      icon: "home",
+      label: activeSiteId === "office" ? "Orchid" : activeSiteId === "microgrid" ? "Campus" : "House",
+      icon: activeSiteId === "office" ? "apartment" : "home",
     },
     ev: {
       title: "EV Fastback & Level-2 Charger",
@@ -215,8 +227,8 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
     </div>
   );
 
-  // In reference mode on Overview, preserve Stitch image stage unless explicitly forced to interactive 3D
-  const useLive3D = (forceInteractive3D || snapshot?.mode !== "reference") && webglOk;
+  // Render live interactive 3D whenever WebGL is available (Overview & Digital Twin)
+  const useLive3D = (forceInteractive3D || webglOk) && webglOk;
 
   return (
     <div
@@ -230,6 +242,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
           <Suspense fallback={fallbackView}>
             <div className={`relative w-full ${isFullscreen ? "flex-1 min-h-0" : heightClass}`}>
               <LazyMicrogrid3DScene
+                siteId={activeSiteId}
                 selectedNode={selectedNode}
                 onSelectNode={(nid) => handleSelectAsset(nid, showFullControls)}
                 solarKw={solarKw}

@@ -1,14 +1,17 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
 import { getTwinTextures } from "./twinTextures";
 
 interface EnvironmentLandscapeProps {
   nightMode: boolean;
+  reducedMotion?: boolean;
+  siteId?: string;
 }
 
 const NeemTree: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
   return (
     <group position={position} scale={[scale, scale, scale]}>
-      {/* Organic Gnarled Neem Trunk & Main Forks */}
       <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.11, 0.19, 1.7, 10]} />
         <meshStandardMaterial color="#5C4033" roughness={0.92} />
@@ -22,7 +25,6 @@ const NeemTree: React.FC<{ position: [number, number, number]; scale?: number }>
         <meshStandardMaterial color="#5C4033" roughness={0.92} />
       </mesh>
 
-      {/* Layered Airy Neem Foliage Canopy Clusters */}
       <mesh position={[0, 2.35, 0]} castShadow receiveShadow>
         <icosahedronGeometry args={[0.85, 1]} />
         <meshStandardMaterial color="#2D6A4F" roughness={0.86} />
@@ -68,11 +70,187 @@ const Streetlight: React.FC<{ position: [number, number, number]; nightMode: boo
   </group>
 );
 
-export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({ nightMode }) => {
-  const tex = useMemo(() => getTwinTextures(), []);
+const BackgroundAtmosphereAndSkyline: React.FC<{
+  nightMode: boolean;
+  reducedMotion: boolean;
+  isCommercial: boolean;
+}> = ({ nightMode, reducedMotion, isCommercial }) => {
+  const cloudsRef = useRef<THREE.Group>(null);
+  const starsRef = useRef<THREE.Points>(null);
+
+  const starPositions = useMemo(() => {
+    const count = 220;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const theta = ((i * 137.5) % 360) * (Math.PI / 180);
+      const phi = (15 + ((i * 29) % 62)) * (Math.PI / 180);
+      const r = 40 + (i % 7) * 1.6;
+      arr[i * 3] = r * Math.cos(phi) * Math.cos(theta);
+      arr[i * 3 + 1] = r * Math.sin(phi);
+      arr[i * 3 + 2] = r * Math.cos(phi) * Math.sin(theta);
+    }
+    return arr;
+  }, []);
+
+  const skylineBlocks = useMemo(() => {
+    const blocks: { x: number; z: number; w: number; h: number; d: number; lit: boolean }[] = [
+      { x: -16, z: -13, w: 3.4, h: 5.5, d: 3.2, lit: true },
+      { x: -10.5, z: -15, w: 4.2, h: 7.4, d: 3.4, lit: false },
+      { x: -4.2, z: -16.5, w: 3.8, h: 9.2, d: 3.6, lit: true },
+      { x: 2.5, z: -16, w: 4.6, h: 6.8, d: 3.4, lit: true },
+      { x: 9.2, z: -14.5, w: 3.9, h: 10.4, d: 3.8, lit: false },
+      { x: 15.5, z: -12.5, w: 3.6, h: 6.2, d: 3.2, lit: true },
+      { x: -16.5, z: -4.5, w: 3.2, h: 6.0, d: 4.2, lit: false },
+      { x: -16.8, z: 2.5, w: 3.0, h: 4.4, d: 3.8, lit: true },
+      { x: 16.5, z: -5.2, w: 3.4, h: 8.1, d: 4.0, lit: true },
+      { x: 16.2, z: 1.8, w: 3.1, h: 5.2, d: 3.6, lit: false },
+    ];
+    return blocks;
+  }, []);
+
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    if (cloudsRef.current) {
+      cloudsRef.current.position.x = Math.sin(t * 0.08) * 2.5;
+    }
+    if (starsRef.current && nightMode) {
+      starsRef.current.rotation.y = t * 0.008;
+    }
+  });
+
+  const buildingBaseColor = nightMode ? "#0B1528" : "#94A3B8";
+  const groundExtendColor = nightMode ? "#07101F" : "#A9BDD1";
 
   return (
     <group>
+      {/* Extended surrounding ground horizon plane */}
+      <mesh position={[0, -0.45, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[120, 120]} />
+        <meshStandardMaterial color={groundExtendColor} roughness={0.95} metalness={0.05} />
+      </mesh>
+
+      {/* Subtle glowing energy perimeter ring around campus */}
+      <mesh position={[0, -0.38, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[12.8, 13.05, 64]} />
+        <meshBasicMaterial
+          color={nightMode ? "#10B981" : "#0284C7"}
+          transparent
+          opacity={nightMode ? 0.24 : 0.16}
+        />
+      </mesh>
+
+      {/* Extended Boulevard Asphalt Road Left & Right Beyond Campus Plinth */}
+      <mesh position={[-22, -0.02, 5.25]} receiveShadow>
+        <boxGeometry args={[28, 0.04, 2.15]} />
+        <meshStandardMaterial color="#1B2230" roughness={0.9} />
+      </mesh>
+      <mesh position={[22, -0.02, 5.25]} receiveShadow>
+        <boxGeometry args={[28, 0.04, 2.15]} />
+        <meshStandardMaterial color="#1B2230" roughness={0.9} />
+      </mesh>
+
+      {/* Distant Architectural Skyline (Orchid Tech Park / Urban Surroundings) */}
+      <group>
+        {skylineBlocks.map((b, idx) => {
+          const height = isCommercial ? b.h * 1.18 : b.h * 0.85;
+          return (
+            <group key={idx} position={[b.x, height / 2 - 0.45, b.z]}>
+              <mesh receiveShadow>
+                <boxGeometry args={[b.w, height, b.d]} />
+                <meshStandardMaterial
+                  color={buildingBaseColor}
+                  roughness={0.85}
+                  metalness={0.2}
+                />
+              </mesh>
+              {nightMode && b.lit && (
+                <mesh position={[0, height * 0.12, b.d / 2 + 0.02]}>
+                  <planeGeometry args={[b.w * 0.68, height * 0.52]} />
+                  <meshStandardMaterial
+                    color="#0EA5E9"
+                    emissive={idx % 2 === 0 ? "#10B981" : "#38BDF8"}
+                    emissiveIntensity={0.35}
+                    transparent
+                    opacity={0.45}
+                  />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
+      </group>
+
+      {/* Surrounding Perimeter Park Trees */}
+      <NeemTree position={[-11.2, -0.4, -4.2]} scale={1.25} />
+      <NeemTree position={[-11.8, -0.4, 1.5]} scale={1.05} />
+      <NeemTree position={[11.4, -0.4, -3.8]} scale={1.22} />
+      <NeemTree position={[11.8, -0.4, 2.1]} scale={1.1} />
+
+      {/* Celestial Body: Glowing Moon (Night) or Warm Sun (Day) */}
+      <mesh position={nightMode ? [-18, 17, -26] : [18, 19, -24]}>
+        <sphereGeometry args={[nightMode ? 1.45 : 1.8, 24, 24]} />
+        <meshBasicMaterial color={nightMode ? "#E2E8F0" : "#FDE047"} />
+      </mesh>
+
+      {/* Twinkling Starfield in Night Mode */}
+      {nightMode && (
+        <points ref={starsRef}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[starPositions, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial color="#E2E8F0" size={0.18} sizeAttenuation transparent opacity={0.85} />
+        </points>
+      )}
+
+      {/* Drifting Low-Poly Clouds in Day Mode */}
+      {!nightMode && (
+        <group ref={cloudsRef}>
+          {[
+            [-12, 13.5, -18, 1.1],
+            [6, 15.2, -21, 1.4],
+            [17, 12.8, -15, 0.95],
+          ].map(([cx, cy, cz, cs], i) => (
+            <group key={i} position={[cx, cy, cz]} scale={[cs, cs * 0.6, cs]}>
+              <mesh position={[0, 0, 0]}>
+                <icosahedronGeometry args={[1.4, 1]} />
+                <meshStandardMaterial color="#F8FAFC" roughness={0.95} />
+              </mesh>
+              <mesh position={[1.2, -0.15, 0.2]}>
+                <icosahedronGeometry args={[1.05, 1]} />
+                <meshStandardMaterial color="#F1F5F9" roughness={0.95} />
+              </mesh>
+              <mesh position={[-1.1, -0.2, -0.1]}>
+                <icosahedronGeometry args={[1.0, 1]} />
+                <meshStandardMaterial color="#F1F5F9" roughness={0.95} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+};
+
+export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
+  nightMode,
+  reducedMotion = false,
+  siteId = "home",
+}) => {
+  const tex = useMemo(() => getTwinTextures(), []);
+  const isCommercial = siteId === "office" || siteId === "microgrid";
+
+  return (
+    <group>
+      <BackgroundAtmosphereAndSkyline
+        nightMode={nightMode}
+        reducedMotion={reducedMotion}
+        isCommercial={isCommercial}
+      />
+
       {/* Museum-Grade Beveled Architectural Plinth Base */}
       <mesh position={[0, -0.22, 0.15]} receiveShadow>
         <boxGeometry args={[17.6, 0.4, 13.6]} />
@@ -82,7 +260,7 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({ nigh
       {/* Main Grass Estate Lawn */}
       <mesh position={[0, 0, -1.1]} receiveShadow>
         <boxGeometry args={[16.8, 0.04, 10.6]} />
-        <meshStandardMaterial map={tex.grassMap} color="#265938" roughness={0.94} />
+        <meshStandardMaterial map={tex.grassMap} color={isCommercial ? "#1E4D36" : "#265938"} roughness={0.94} />
       </mesh>
 
       {/* Pedestrian Concrete Footpath Strip Along Street */}
@@ -114,13 +292,13 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({ nigh
         <boxGeometry args={[4.45, 0.04, 5.55]} />
         <meshStandardMaterial map={tex.concreteMap} color="#475569" roughness={0.78} />
       </mesh>
-      {/* Walkway from Footpath to Neem House Entrance */}
+      {/* Walkway from Footpath to Entrance */}
       <mesh position={[-0.75, 0.028, 2.35]} receiveShadow>
         <boxGeometry args={[1.35, 0.04, 2.25]} />
         <meshStandardMaterial map={tex.concreteMap} color="#64748B" roughness={0.78} />
       </mesh>
 
-      {/* Signature Neem Trees Framing Neem House */}
+      {/* Signature Neem Trees Framing Site */}
       <NeemTree position={[-6.2, 0.02, -0.1]} scale={1.08} />
       <NeemTree position={[6.35, 0.02, -3.9]} scale={1.15} />
       <NeemTree position={[-3.6, 0.02, -4.75]} scale={0.95} />

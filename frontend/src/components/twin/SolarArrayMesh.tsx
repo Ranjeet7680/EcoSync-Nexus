@@ -4,18 +4,19 @@ import { getTwinTextures } from "./twinTextures";
 interface SolarArrayMeshProps {
   selected: boolean;
   solarKw: number;
+  roofOffsetY?: number;
   onSelect: () => void;
 }
 
-export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarKw, onSelect }) => {
+export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarKw, roofOffsetY = 0, onSelect }) => {
   const tex = useMemo(() => getTwinTextures(), []);
   const active = solarKw > 0.05;
 
-  // 2 rows x 4 columns tilted rooftop PV modules seated cleanly on roof y = 4.15
+  // 2 rows x 4 columns tilted rooftop PV modules seated cleanly on roof y = 4.15 + roofOffsetY
   const panelPositions: [number, number, number][] = [];
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 4; col++) {
-      panelPositions.push([-3.1 + col * 1.12, 4.48, -2.55 + row * 1.45]);
+      panelPositions.push([-3.1 + col * 1.12, 4.48 + roofOffsetY, -2.55 + row * 1.45]);
     }
   }
 
@@ -28,7 +29,7 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarK
     >
       {/* Aluminum Roof Racking Rails */}
       {[-2.55, -1.1].map((rz) => (
-        <mesh key={rz} position={[-1.42, 4.21, rz]} castShadow>
+        <mesh key={rz} position={[-1.42, 4.21 + roofOffsetY, rz]} castShadow>
           <boxGeometry args={[4.6, 0.06, 0.08]} />
           <meshStandardMaterial map={tex.brushedMetalMap} color="#94A3B8" metalness={0.85} roughness={0.28} />
         </mesh>
@@ -83,12 +84,12 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarK
       ))}
 
       {/* DC Combiner Box & Armored Vertical Conduit down to Inverter */}
-      <mesh position={[1.15, 4.24, -1.75]} castShadow>
+      <mesh position={[1.15, 4.24 + roofOffsetY, -1.75]} castShadow>
         <boxGeometry args={[0.32, 0.18, 0.24]} />
         <meshStandardMaterial color="#334155" metalness={0.5} roughness={0.4} />
       </mesh>
-      <mesh position={[1.42, 2.85, -1.5]} castShadow>
-        <cylinderGeometry args={[0.035, 0.035, 2.75, 10]} />
+      <mesh position={[1.42, 2.85 + roofOffsetY / 2, -1.5]} castShadow>
+        <cylinderGeometry args={[0.035, 0.035, 2.75 + roofOffsetY, 10]} />
         <meshStandardMaterial color="#475569" metalness={0.75} roughness={0.3} />
       </mesh>
 
