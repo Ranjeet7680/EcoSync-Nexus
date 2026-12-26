@@ -10,6 +10,7 @@ interface EnvironmentLandscapeProps {
   nightMode: boolean;
   timeOfDay?: TimeOfDayMode;
   weather?: WeatherCondition;
+  windSpeedMs?: number;
   reducedMotion?: boolean;
   siteId?: string;
 }
@@ -119,50 +120,102 @@ const NeemTree: React.FC<{
   position: [number, number, number];
   scale?: number;
   phase?: number;
+  windSpeedMs?: number;
   reducedMotion?: boolean;
-}> = ({ position, scale = 1, phase = 0, reducedMotion = false }) => {
+}> = ({ position, scale = 1, phase = 0, windSpeedMs = 5.4, reducedMotion = false }) => {
+  const tex = useMemo(() => getTwinTextures(), []);
   const canopyRef = useRef<THREE.Group>(null);
+  const gustScale = Math.min(2.2, 0.7 + windSpeedMs * 0.14);
+
   useFrame(({ clock }) => {
     if (!canopyRef.current || reducedMotion) return;
     const t = clock.getElapsedTime() + phase;
-    canopyRef.current.rotation.z = Math.sin(t * 1.1) * 0.025;
-    canopyRef.current.rotation.x = Math.cos(t * 0.85) * 0.018;
+    const gust = 1 + 0.35 * Math.sin(t * 0.45);
+    canopyRef.current.rotation.z = Math.sin(t * 1.45) * 0.032 * gustScale * gust;
+    canopyRef.current.rotation.x = Math.cos(t * 1.05) * 0.022 * gustScale;
   });
 
   return (
     <group position={position} scale={[scale, scale, scale]}>
       <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.11, 0.19, 1.7, 10]} />
-        <meshStandardMaterial color="#5C4033" roughness={0.92} />
+        <cylinderGeometry args={[0.11, 0.19, 1.7, 12]} />
+        <meshStandardMaterial map={tex.barkMap} bumpMap={tex.barkBump} bumpScale={0.02} color="#6E4E3A" roughness={0.94} />
       </mesh>
       <mesh position={[-0.25, 1.72, 0.12]} rotation={[0.18, 0, 0.48]} castShadow>
         <cylinderGeometry args={[0.05, 0.09, 0.9, 8]} />
-        <meshStandardMaterial color="#5C4033" roughness={0.92} />
+        <meshStandardMaterial map={tex.barkMap} bumpMap={tex.barkBump} bumpScale={0.015} color="#6E4E3A" roughness={0.94} />
       </mesh>
       <mesh position={[0.26, 1.76, -0.1]} rotation={[-0.15, 0, -0.45]} castShadow>
         <cylinderGeometry args={[0.05, 0.085, 0.85, 8]} />
-        <meshStandardMaterial color="#5C4033" roughness={0.92} />
+        <meshStandardMaterial map={tex.barkMap} bumpMap={tex.barkBump} bumpScale={0.015} color="#6E4E3A" roughness={0.94} />
       </mesh>
 
       <group ref={canopyRef}>
         <mesh position={[0, 2.35, 0]} castShadow receiveShadow>
-          <icosahedronGeometry args={[0.85, 1]} />
-          <meshStandardMaterial color="#2D6A4F" roughness={0.86} />
+          <icosahedronGeometry args={[0.85, 2]} />
+          <meshStandardMaterial map={tex.foliageMap} bumpMap={tex.foliageBump} bumpScale={0.025} color="#2D6A4F" roughness={0.88} />
         </mesh>
         <mesh position={[-0.55, 2.05, 0.28]} castShadow receiveShadow>
-          <icosahedronGeometry args={[0.62, 1]} />
-          <meshStandardMaterial color="#1F5132" roughness={0.88} />
+          <icosahedronGeometry args={[0.62, 2]} />
+          <meshStandardMaterial map={tex.foliageMap} bumpMap={tex.foliageBump} bumpScale={0.02} color="#1F5132" roughness={0.9} />
         </mesh>
         <mesh position={[0.58, 2.12, -0.2]} castShadow receiveShadow>
-          <icosahedronGeometry args={[0.64, 1]} />
-          <meshStandardMaterial color="#40916C" roughness={0.84} />
+          <icosahedronGeometry args={[0.64, 2]} />
+          <meshStandardMaterial map={tex.foliageMap} bumpMap={tex.foliageBump} bumpScale={0.02} color="#40916C" roughness={0.86} />
         </mesh>
         <mesh position={[0.05, 2.82, 0.15]} castShadow receiveShadow>
-          <icosahedronGeometry args={[0.54, 1]} />
-          <meshStandardMaterial color="#52B788" roughness={0.82} />
+          <icosahedronGeometry args={[0.54, 2]} />
+          <meshStandardMaterial map={tex.foliageMap} bumpMap={tex.foliageBump} bumpScale={0.02} color="#52B788" roughness={0.84} />
         </mesh>
       </group>
     </group>
+  );
+};
+
+const WindStreamlines: React.FC<{
+  windSpeedMs: number;
+  nightMode: boolean;
+  reducedMotion: boolean;
+}> = ({ windSpeedMs, nightMode, reducedMotion }) => {
+  const streaksRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const streaks = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, i) => ({
+        baseX: -12 + (i % 7) * 3.5,
+        y: 2.2 + (i % 5) * 1.15,
+        z: -5.5 + (i % 6) * 1.75,
+        speed: 3.2 + (i % 4) * 0.8 + windSpeedMs * 0.22,
+        len: 1.2 + (i % 3) * 0.55,
+      })),
+    [windSpeedMs],
+  );
+
+  useFrame(({ clock }) => {
+    if (!streaksRef.current) return;
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
+    streaks.forEach((s, idx) => {
+      const x = ((s.baseX + t * s.speed + 14) % 28) - 14;
+      const y = s.y + Math.sin(t * 1.6 + idx) * 0.14;
+      dummy.position.set(x, y, s.z);
+      dummy.rotation.set(0, 0, Math.PI / 2);
+      dummy.scale.set(1, s.len, 1);
+      dummy.updateMatrix();
+      streaksRef.current!.setMatrixAt(idx, dummy.matrix);
+    });
+    streaksRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={streaksRef} args={[undefined, undefined, streaks.length]}>
+      <cylinderGeometry args={[0.014, 0.014, 1, 6]} />
+      <meshBasicMaterial
+        color={nightMode ? "#7DD3FC" : "#E0F2FE"}
+        transparent
+        opacity={nightMode ? 0.26 : 0.34}
+        depthWrite={false}
+      />
+    </instancedMesh>
   );
 };
 
@@ -495,6 +548,7 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
   nightMode,
   timeOfDay = nightMode ? "night" : "day",
   weather = "clear",
+  windSpeedMs = 5.4,
   reducedMotion = false,
   siteId = "home",
 }) => {
@@ -558,12 +612,14 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
         <meshStandardMaterial map={tex.paverMap} bumpMap={tex.paverBump} bumpScale={0.016} color="#78879D" roughness={0.78} />
       </mesh>
 
-      {/* Signature Neem Trees Framing Site with Gentle Wind Sway */}
-      <NeemTree position={[-6.2, 0.02, -0.1]} scale={1.08} phase={0.2} reducedMotion={reducedMotion} />
-      <NeemTree position={[6.35, 0.02, -3.9]} scale={1.15} phase={1.7} reducedMotion={reducedMotion} />
-      <NeemTree position={[-3.6, 0.02, -4.75]} scale={0.95} phase={2.5} reducedMotion={reducedMotion} />
+      {/* Signature Neem Trees Framing Site with Dynamic Wind Gust Sway */}
+      <NeemTree position={[-6.2, 0.02, -0.1]} scale={1.08} phase={0.2} windSpeedMs={windSpeedMs} reducedMotion={reducedMotion} />
+      <NeemTree position={[6.35, 0.02, -3.9]} scale={1.15} phase={1.7} windSpeedMs={windSpeedMs} reducedMotion={reducedMotion} />
+      <NeemTree position={[-3.6, 0.02, -4.75]} scale={0.95} phase={2.5} windSpeedMs={windSpeedMs} reducedMotion={reducedMotion} />
 
-      {/* Garden Hedges & Ornamental Shrubs */}
+      <WindStreamlines windSpeedMs={windSpeedMs} nightMode={nightMode} reducedMotion={reducedMotion} />
+
+      {/* Garden Hedges & Ornamental Shrubs with Leaf Foliage Texture */}
       {[
         [-3.4, 0.22, 2.6],
         [-2.6, 0.22, 2.6],
@@ -574,8 +630,14 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
         [-6.65, 0.24, -4.5],
       ].map(([sx, sy, sz], idx) => (
         <mesh key={idx} position={[sx, sy, sz]} castShadow receiveShadow>
-          <dodecahedronGeometry args={[0.32, 1]} />
-          <meshStandardMaterial color={idx % 2 === 0 ? "#166534" : "#22543D"} roughness={0.88} />
+          <dodecahedronGeometry args={[0.32, 2]} />
+          <meshStandardMaterial
+            map={tex.foliageMap}
+            bumpMap={tex.foliageBump}
+            bumpScale={0.02}
+            color={idx % 2 === 0 ? "#1F6F3D" : "#285E45"}
+            roughness={0.88}
+          />
         </mesh>
       ))}
 

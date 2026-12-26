@@ -125,7 +125,7 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
       {/* Main House Architectural Foundation Plinth & Front Entry Steps */}
       <group position={[-1.4, 0, -1.5]}>
         <RoundedBox args={[6.4, 0.22, 5.0]} radius={0.04} position={[0, 0.11, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#475569" roughness={0.82} />
+          <meshStandardMaterial map={tex.stoneCladdingMap} bumpMap={tex.stoneCladdingBump} bumpScale={0.015} color="#475569" roughness={0.82} />
         </RoundedBox>
         <mesh position={[0.6, 0.09, 2.72]} castShadow receiveShadow>
           <boxGeometry args={[1.6, 0.12, 0.46]} />
@@ -187,6 +187,8 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
           <boxGeometry args={[5.6, 1.88, 4.1]} />
           <meshStandardMaterial
             map={tex.concreteMap}
+            bumpMap={tex.concreteBump}
+            bumpScale={0.014}
             color={wallTint}
             emissive={thermalMode ? thermalHue : accentColor}
             emissiveIntensity={thermalMode ? 0.35 : selected ? 0.14 : 0}
@@ -196,12 +198,15 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
           />
         </mesh>
 
-        {/* Architectural Charcoal Vertical Accent Pier (Right Corner) */}
+        {/* Architectural Charcoal Stone-Clad Vertical Accent Pier (Right Corner) */}
         <mesh position={[2.45, 2.15 + explodeY * 0.45, -0.15]} castShadow receiveShadow>
           <boxGeometry args={[0.7, 3.88, 4.2]} />
           <meshStandardMaterial
-            color="#1E293B"
-            roughness={0.62}
+            map={tex.stoneCladdingMap}
+            bumpMap={tex.stoneCladdingBump}
+            bumpScale={0.02}
+            color="#2B3749"
+            roughness={0.68}
             metalness={0.18}
             transparent={transparentWalls}
             opacity={wallOpacity}
@@ -237,7 +242,7 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
         <group position={[0.75, 1.0, 1.92]}>
           <mesh castShadow>
             <boxGeometry args={[1.1, 1.66, 0.08]} />
-            <meshStandardMaterial map={tex.teakWoodMap} color="#8B5A2B" roughness={0.55} />
+            <meshStandardMaterial map={tex.teakWoodMap} bumpMap={tex.teakWoodBump} bumpScale={0.015} color="#8B5A2B" roughness={0.52} />
           </mesh>
           <mesh position={[-0.08, 0, 0.06]}>
             <boxGeometry args={[0.03, 0.34, 0.04]} />
@@ -291,6 +296,8 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
               <boxGeometry args={[4.9, 1.75, 3.45]} />
               <meshStandardMaterial
                 map={tex.concreteMap}
+                bumpMap={tex.concreteBump}
+                bumpScale={0.014}
                 color={upperWallTint}
                 emissive={thermalMode ? thermalHue : accentColor}
                 emissiveIntensity={thermalMode ? 0.35 : selected ? 0.14 : 0}
@@ -343,7 +350,7 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
 
             <mesh position={[-0.25, 4.05, -0.25]} castShadow receiveShadow>
               <boxGeometry args={[6.1, 0.2, 4.35]} />
-              <meshStandardMaterial color="#1E293B" roughness={0.55} metalness={0.2} />
+              <meshStandardMaterial map={tex.roofMetalMap} bumpMap={tex.roofMetalBump} bumpScale={0.016} color="#2B394D" roughness={0.5} metalness={0.35} />
             </mesh>
             <mesh position={[-0.25, 4.24, -2.35]} castShadow>
               <boxGeometry args={[6.0, 0.22, 0.14]} />
@@ -381,15 +388,15 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
           </group>
         </group>
 
-        {/* Attached Modern Carport / Garage Pavilion */}
+        {/* Attached Modern Carport / Garage Pavilion with Standing-Seam Metal Roof */}
         <group position={[4.5, 0, -0.1]}>
           <mesh position={[0, 1.08, -1.65]} castShadow receiveShadow>
             <boxGeometry args={[3.4, 2.16, 1.0]} />
-            <meshStandardMaterial map={tex.concreteMap} color="#334155" roughness={0.72} />
+            <meshStandardMaterial map={tex.stoneCladdingMap} bumpMap={tex.stoneCladdingBump} bumpScale={0.016} color="#334155" roughness={0.74} />
           </mesh>
           <mesh position={[0, 2.24, 0.2]} castShadow receiveShadow>
             <boxGeometry args={[3.6, 0.16, 4.2]} />
-            <meshStandardMaterial color="#1E293B" metalness={0.35} roughness={0.48} />
+            <meshStandardMaterial map={tex.roofMetalMap} bumpMap={tex.roofMetalBump} bumpScale={0.018} color="#2D3A4F" metalness={0.45} roughness={0.45} />
           </mesh>
           <mesh position={[0, 2.15, 0.4]}>
             <boxGeometry args={[2.2, 0.03, 0.12]} />

@@ -19,10 +19,13 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
   onSelect,
 }) => {
   const rotorRef = useRef<THREE.Group>(null);
+  const rotorBlurRef = useRef<THREE.Mesh>(null);
   const yawRef = useRef<THREE.Group>(null);
   const anemometerRef = useRef<THREE.Group>(null);
   const beaconMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const slipstreamRef = useRef<THREE.InstancedMesh>(null);
   const tex = useMemo(() => getTwinTextures(), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
 
   // Aerodynamic tapered airfoil blade geometry
   const bladeGeo = useMemo(() => {
@@ -60,6 +63,10 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
     if (rotorRef.current) {
       rotorRef.current.rotation.z -= delta * angularVel;
     }
+    if (rotorBlurRef.current) {
+      const blurMat = rotorBlurRef.current.material as THREE.MeshBasicMaterial;
+      blurMat.opacity = 0.08 + Math.sin(t * 4.5) * 0.03;
+    }
     if (anemometerRef.current) {
       anemometerRef.current.rotation.y += delta * effectiveSpeed * 1.1;
     }
@@ -69,6 +76,19 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
     if (beaconMatRef.current) {
       const strobe = Math.pow(Math.max(0, Math.sin(t * 3.1)), 6);
       beaconMatRef.current.emissiveIntensity = 0.4 + strobe * 1.8;
+    }
+    if (slipstreamRef.current) {
+      for (let i = 0; i < 6; i++) {
+        const ang = (i * Math.PI) / 3 + t * 2.2;
+        const drift = ((t * 1.8 + i * 0.45) % 2.4);
+        const rad = 1.1 + (i % 2) * 0.55;
+        dummy.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, -0.35 - drift);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.scale.set(1, 0.7 + drift * 0.4, 1);
+        dummy.updateMatrix();
+        slipstreamRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      slipstreamRef.current.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -169,6 +189,15 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
               </mesh>
             </group>
           ))}
+          {/* Aerodynamic Swept-Wing Motion Blur Ring + Swirling Slipstream Trails */}
+          <mesh ref={rotorBlurRef} position={[0, 0, -0.02]}>
+            <ringGeometry args={[1.65, 2.08, 40]} />
+            <meshBasicMaterial color={selected ? "#38BDF8" : "#CBD5E1"} transparent opacity={0.09} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <instancedMesh ref={slipstreamRef} args={[undefined, undefined, 6]}>
+            <cylinderGeometry args={[0.014, 0.006, 0.65, 6]} />
+            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.34} depthWrite={false} />
+          </instancedMesh>
         </group>
       </group>
     </group>

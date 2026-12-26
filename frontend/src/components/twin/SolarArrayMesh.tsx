@@ -22,7 +22,9 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({
   const active = solarKw > 0.05;
   const inverterLedRef = useRef<THREE.MeshStandardMaterial>(null);
   const dcRingRef = useRef<THREE.Mesh>(null);
+  const rooftopPulseRef = useRef<THREE.InstancedMesh>(null);
   const glassRefs = useRef<(THREE.MeshPhysicalMaterial | null)[]>([]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
 
   // 2 rows x 4 columns tilted rooftop PV modules seated cleanly on roof y = 4.15 + roofOffsetY
   const panelPositions: [number, number, number][] = [];
@@ -55,6 +57,20 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({
         if (!mat) return;
         mat.emissiveIntensity = (selected ? 0.32 : 0.14) + Math.sin(t * 2.1 + i * 0.45) * 0.06;
       });
+      if (rooftopPulseRef.current) {
+        const rowsZ = [-2.55, -1.1];
+        for (let i = 0; i < 4; i++) {
+          const rIdx = i < 2 ? 0 : 1;
+          const u = (t * 0.72 + (i % 2) * 0.5) % 1;
+          const x = -3.1 + u * 4.25;
+          dummy.position.set(x, 4.26 + roofOffsetY, rowsZ[rIdx]);
+          dummy.rotation.set(0, 0, Math.PI / 2);
+          dummy.scale.set(1, 1.8, 1);
+          dummy.updateMatrix();
+          rooftopPulseRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        rooftopPulseRef.current.instanceMatrix.needsUpdate = true;
+      }
     }
   });
 
@@ -125,6 +141,12 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({
       ))}
 
       {/* DC Combiner Box & Armored Vertical Conduit down to Inverter */}
+      {active && (
+        <instancedMesh ref={rooftopPulseRef} args={[undefined, undefined, 4]}>
+          <capsuleGeometry args={[0.036, 0.16, 4, 8]} />
+          <meshBasicMaterial color="#10D99A" />
+        </instancedMesh>
+      )}
       <mesh position={[1.15, 4.24 + roofOffsetY, -1.75]} castShadow>
         <boxGeometry args={[0.32, 0.18, 0.24]} />
         <meshStandardMaterial color="#334155" metalness={0.5} roughness={0.4} />

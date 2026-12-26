@@ -140,6 +140,7 @@ const SceneContent: React.FC<Microgrid3DSceneProps> = ({
         nightMode={isNight}
         timeOfDay={timeOfDay}
         weather={weather}
+        windSpeedMs={windSpeedMs}
         reducedMotion={reducedMotion}
         siteId={siteId}
       />

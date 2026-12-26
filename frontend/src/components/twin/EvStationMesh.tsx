@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
+import { getTwinTextures } from "./twinTextures";
 
 interface EvStationMeshProps {
   selected: boolean;
@@ -11,6 +12,7 @@ interface EvStationMeshProps {
 }
 
 export const EvStationMesh: React.FC<EvStationMeshProps> = ({ selected, evLoadKw, reducedMotion, onSelect }) => {
+  const tex = useMemo(() => getTwinTextures(), []);
   const cableMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const crownMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const fanRef = useRef<THREE.Group>(null);
@@ -102,8 +104,9 @@ export const EvStationMesh: React.FC<EvStationMeshProps> = ({ selected, evLoadKw
 
       {/* Detailed 3D Electric Fastback SUV */}
       <group position={[0, 0, 0.05]}>
+        {/* Lower Dark Aerodynamic Chassis / Diffuser Skirt with Carbon-Fiber Bump */}
         <RoundedBox args={[1.44, 0.24, 2.75]} radius={0.06} position={[0, 0.28, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#0F172A" metalness={0.45} roughness={0.45} />
+          <meshStandardMaterial map={tex.brushedMetalMap} bumpMap={tex.carbonBump} bumpScale={0.01} color="#0F172A" metalness={0.45} roughness={0.4} />
         </RoundedBox>
 
         <RoundedBox args={[1.46, 0.36, 2.68]} radius={0.08} position={[0, 0.48, 0]} castShadow receiveShadow>

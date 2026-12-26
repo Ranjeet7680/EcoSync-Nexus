@@ -11,20 +11,34 @@ interface FlowLinkProps {
   reducedMotion: boolean;
 }
 
-const PARTICLE_COUNT = 5;
+const PARTICLE_COUNT = 7;
 
 const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, showFlows, powerKw, reducedMotion }) => {
   const particlesRef = useRef<THREE.InstancedMesh>(null);
   const arrowsRef = useRef<THREE.InstancedMesh>(null);
+  const shaderRef = useRef<THREE.ShaderMaterial>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const upAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
 
-  const { curve, tubeGeo } = useMemo(() => {
+  const { curve, tubeGeo, startPt, endPt } = useMemo(() => {
     const vecs = points.map((p) => new THREE.Vector3(...p));
     const c = new THREE.CatmullRomCurve3(vecs);
-    const geo = new THREE.TubeGeometry(c, 36, active && showFlows ? 0.044 : 0.024, 8, false);
-    return { curve: c, tubeGeo: geo };
+    const geo = new THREE.TubeGeometry(c, 40, active && showFlows ? 0.048 : 0.024, 8, false);
+    return { curve: c, tubeGeo: geo, startPt: vecs[0], endPt: vecs[vecs.length - 1] };
   }, [points, active, showFlows]);
+
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(color) },
+      uActive: { value: active && showFlows ? 1.0 : 0.0 },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  uniforms.uColor.value.set(color);
+  uniforms.uActive.value = active && showFlows ? 1.0 : 0.0;
 
   useEffect(() => {
     return () => {
@@ -33,20 +47,26 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, showFlows
   }, [tubeGeo]);
 
   // Speed scales cleanly with kW power magnitude
-  const speed = Math.min(1.05, 0.24 + Math.sqrt(Math.max(0.1, powerKw)) * 0.14);
+  const speed = Math.min(1.15, 0.28 + Math.sqrt(Math.max(0.1, powerKw)) * 0.16);
 
   useFrame(({ clock }) => {
     if (!active || !showFlows) return;
-    const tBase = reducedMotion ? 0.35 : clock.getElapsedTime() * speed;
+    const elapsed = clock.getElapsedTime();
+    const tBase = reducedMotion ? 0.35 : elapsed * speed;
+
+    if (shaderRef.current) {
+      shaderRef.current.uniforms.uTime.value = reducedMotion ? 0 : elapsed * (2.4 + speed * 2.5);
+    }
 
     if (particlesRef.current) {
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const u = (tBase + i / PARTICLE_COUNT) % 1;
         const pos = curve.getPointAt(u);
+        const tan = curve.getTangentAt(u).normalize();
         dummy.position.copy(pos);
-        const pulse = reducedMotion ? 1 : 0.85 + 0.35 * Math.sin(clock.getElapsedTime() * 6 + i);
-        dummy.scale.setScalar(pulse);
-        dummy.rotation.set(0, 0, 0);
+        dummy.quaternion.setFromUnitVectors(upAxis, tan);
+        const pulse = reducedMotion ? 1 : 0.85 + 0.35 * Math.sin(elapsed * 6 + i);
+        dummy.scale.set(pulse, pulse * 2.2, pulse);
         dummy.updateMatrix();
         particlesRef.current.setMatrixAt(i, dummy.matrix);
       }
@@ -54,8 +74,8 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, showFlows
     }
 
     if (arrowsRef.current) {
-      for (let i = 0; i < 2; i++) {
-        const u = (tBase + 0.15 + i * 0.5) % 1;
+      for (let i = 0; i < 3; i++) {
+        const u = (tBase + 0.12 + i * 0.33) % 1;
         const pos = curve.getPointAt(u);
         const tan = curve.getTangentAt(u).normalize();
         dummy.position.copy(pos);
@@ -71,25 +91,52 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, showFlows
   return (
     <group>
       <mesh geometry={tubeGeo}>
-        <meshStandardMaterial
-          color={active && showFlows ? color : "#1E293B"}
-          emissive={active && showFlows ? color : "#000000"}
-          emissiveIntensity={active && showFlows ? 0.55 : 0}
-          roughness={0.35}
-          metalness={0.4}
-        />
+        {active && showFlows ? (
+          <shaderMaterial
+            ref={shaderRef}
+            uniforms={uniforms}
+            vertexShader={`
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `}
+            fragmentShader={`
+              uniform float uTime;
+              uniform vec3 uColor;
+              varying vec2 vUv;
+              void main() {
+                float wave = 0.5 + 0.5 * sin(vUv.x * 28.0 - uTime * 3.0);
+                float streak = smoothstep(0.55, 0.98, wave);
+                vec3 col = mix(uColor * 0.42, mix(uColor, vec3(1.0), 0.45), streak);
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `}
+          />
+        ) : (
+          <meshStandardMaterial color="#1E293B" roughness={0.4} metalness={0.4} />
+        )}
       </mesh>
 
       {active && showFlows && (
         <>
           <instancedMesh ref={particlesRef} args={[undefined, undefined, PARTICLE_COUNT]}>
-            <sphereGeometry args={[0.09, 10, 10]} />
-            <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.65} />
+            <capsuleGeometry args={[0.055, 0.16, 4, 8]} />
+            <meshStandardMaterial color="#FFFFFF" emissive={color} emissiveIntensity={1.85} />
           </instancedMesh>
-          <instancedMesh ref={arrowsRef} args={[undefined, undefined, 2]}>
-            <coneGeometry args={[0.11, 0.24, 10]} />
-            <meshStandardMaterial color="#F8FAFC" emissive={color} emissiveIntensity={1.45} />
+          <instancedMesh ref={arrowsRef} args={[undefined, undefined, 3]}>
+            <coneGeometry args={[0.1, 0.24, 10]} />
+            <meshStandardMaterial color="#F8FAFC" emissive={color} emissiveIntensity={1.55} />
           </instancedMesh>
+          <mesh position={startPt}>
+            <sphereGeometry args={[0.11, 10, 10]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
+          <mesh position={endPt}>
+            <sphereGeometry args={[0.11, 10, 10]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
         </>
       )}
     </group>

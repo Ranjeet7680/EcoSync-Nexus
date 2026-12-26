@@ -23,21 +23,28 @@ export const GridInfrastructureMesh: React.FC<GridInfrastructureMeshProps> = ({
   const txFanRef = useRef<THREE.Group>(null);
   const meterLedRef = useRef<THREE.MeshStandardMaterial>(null);
   const insulatorRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const wirePulsesRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const upAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const isExport = gridExportKw > 0.05;
   const isImport = gridImportKw > 0.05;
   const meterColor = isExport ? "#10B981" : isImport ? "#3B82F6" : "#06D6F5";
 
   // 3 Overhead Catenary Power Cables Spanning Between Primary Pole and Roadside Feeder Pole
-  const catenaries = useMemo(() => {
+  const { catenaryCurves, catenaries } = useMemo(() => {
     const offsets = [-0.46, 0, 0.46];
-    return offsets.map((xOff) => {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff, 4.95, 0),
-        new THREE.Vector3(-0.7 + xOff, 4.45, 0.85),
-        new THREE.Vector3(-1.4 + xOff, 4.95, 1.7),
-      ]);
-      return new THREE.TubeGeometry(curve, 18, 0.016, 6, false);
-    });
+    const curves = offsets.map(
+      (xOff) =>
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(xOff, 4.95, 0),
+          new THREE.Vector3(-0.7 + xOff, 4.45, 0.85),
+          new THREE.Vector3(-1.4 + xOff, 4.95, 1.7),
+        ]),
+    );
+    return {
+      catenaryCurves: curves,
+      catenaries: curves.map((c) => new THREE.TubeGeometry(c, 20, 0.018, 6, false)),
+    };
   }, []);
 
   useEffect(() => {
@@ -60,6 +67,26 @@ export const GridInfrastructureMesh: React.FC<GridInfrastructureMeshProps> = ({
         if (!mat) return;
         mat.emissiveIntensity = 0.25 + 0.3 * Math.sin(t * 3.0 + i * 0.9);
       });
+      if (wirePulsesRef.current) {
+        const dir = isImport ? -1 : 1;
+        const speed = isExport || isImport ? 0.65 : 0.28;
+        let idx = 0;
+        for (let w = 0; w < 3; w++) {
+          const curve = catenaryCurves[w];
+          for (let p = 0; p < 2; p++) {
+            const rawU = (t * speed * dir + p * 0.5 + w * 0.22) % 1;
+            const u = rawU < 0 ? rawU + 1 : rawU;
+            const pos = curve.getPointAt(u);
+            const tan = curve.getTangentAt(u).normalize();
+            dummy.position.copy(pos);
+            dummy.quaternion.setFromUnitVectors(upAxis, tan);
+            dummy.scale.set(1, 1.8, 1);
+            dummy.updateMatrix();
+            wirePulsesRef.current.setMatrixAt(idx++, dummy.matrix);
+          }
+        }
+        wirePulsesRef.current.instanceMatrix.needsUpdate = true;
+      }
     }
   });
 
@@ -129,13 +156,17 @@ export const GridInfrastructureMesh: React.FC<GridInfrastructureMeshProps> = ({
         ))}
       </group>
 
-      {/* Overhead 3-Phase Draped Power Lines */}
+      {/* Overhead 3-Phase Draped Power Lines + Live Electric Current Pulses */}
       <group position={[-0.45, 0, 0]}>
         {catenaries.map((geo, idx) => (
           <mesh key={idx} geometry={geo}>
-            <meshStandardMaterial color="#0F172A" metalness={0.6} roughness={0.4} />
+            <meshStandardMaterial color="#0F172A" emissive={meterColor} emissiveIntensity={0.22} metalness={0.6} roughness={0.4} />
           </mesh>
         ))}
+        <instancedMesh ref={wirePulsesRef} args={[undefined, undefined, 6]}>
+          <capsuleGeometry args={[0.032, 0.14, 4, 8]} />
+          <meshBasicMaterial color={meterColor} />
+        </instancedMesh>
       </group>
 
       {/* Pad-Mounted Step-Down Distribution Transformer with Spinning Radiator Cooling Fan */}

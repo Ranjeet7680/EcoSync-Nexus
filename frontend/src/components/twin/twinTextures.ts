@@ -11,8 +11,18 @@ export interface TwinTextureSet {
   paverMap: THREE.CanvasTexture;
   paverBump: THREE.CanvasTexture;
   teakWoodMap: THREE.CanvasTexture;
+  teakWoodBump: THREE.CanvasTexture;
   brushedMetalMap: THREE.CanvasTexture;
   louverBump: THREE.CanvasTexture;
+  roofMetalMap: THREE.CanvasTexture;
+  roofMetalBump: THREE.CanvasTexture;
+  stoneCladdingMap: THREE.CanvasTexture;
+  stoneCladdingBump: THREE.CanvasTexture;
+  barkMap: THREE.CanvasTexture;
+  barkBump: THREE.CanvasTexture;
+  foliageMap: THREE.CanvasTexture;
+  foliageBump: THREE.CanvasTexture;
+  carbonBump: THREE.CanvasTexture;
   moonMap: THREE.CanvasTexture;
   skylineWindowMap: THREE.CanvasTexture;
 }
@@ -65,18 +75,15 @@ export function getTwinTextures(): TwinTextureSet {
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, cellW, cellH);
 
-        // Diamond-cut wafer corner bevel highlights
-        ctx.fillStyle = "rgba(186, 230, 253, 0.22)";
+        ctx.fillStyle = "rgba(186, 230, 253, 0.24)";
         ctx.fillRect(x, y, 4, 4);
         ctx.fillRect(x + cellW - 4, y + cellH - 4, 4, 4);
 
-        // Dual silver busbars
-        ctx.fillStyle = "rgba(224, 242, 254, 0.5)";
+        ctx.fillStyle = "rgba(224, 242, 254, 0.54)";
         ctx.fillRect(x + cellW * 0.28, y, 1.5, cellH);
         ctx.fillRect(x + cellW * 0.72, y, 1.5, cellH);
 
-        // Fine conductive micro-fingers
-        ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.2)";
         for (let k = 1; k < 6; k++) {
           ctx.fillRect(x, y + (cellH * k) / 6, cellW, 0.75);
         }
@@ -108,16 +115,16 @@ export function getTwinTextures(): TwinTextureSet {
     }
   });
 
-  // 2. Natural Garden Grass Texture with subtle variegated blades
+  // 2. Natural Garden Grass Texture with organic blades & clover patches
   const grassMap = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#1D4B2D";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3200; i++) {
+    for (let i = 0; i < 4200; i++) {
       const x = (i * 73) % w;
       const y = (i * 137) % h;
       const shade = i % 4 === 0 ? "#2D6A40" : i % 4 === 1 ? "#153A22" : i % 4 === 2 ? "#35784A" : "#225533";
       ctx.fillStyle = shade;
-      ctx.fillRect(x, y, 2, 3);
+      ctx.fillRect(x, y, 2, 4);
     }
   });
   grassMap.colorSpace = THREE.SRGBColorSpace;
@@ -127,10 +134,10 @@ export function getTwinTextures(): TwinTextureSet {
   const asphaltMap = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#1D2432";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 4800; i++) {
       const x = (i * 59) % w;
       const y = (i * 97) % h;
-      ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.045)" : i % 3 === 1 ? "rgba(0,0,0,0.16)" : "rgba(148,163,184,0.04)";
+      ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.05)" : i % 3 === 1 ? "rgba(0,0,0,0.18)" : "rgba(148,163,184,0.05)";
       ctx.fillRect(x, y, 2, 2);
     }
   });
@@ -140,53 +147,61 @@ export function getTwinTextures(): TwinTextureSet {
   const asphaltBump = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#808080";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3600; i++) {
+    for (let i = 0; i < 4200; i++) {
       const x = (i * 43) % w;
       const y = (i * 89) % h;
-      ctx.fillStyle = i % 2 === 0 ? "#9C9C9C" : "#646464";
+      ctx.fillStyle = i % 2 === 0 ? "#A4A4A4" : "#5E5E5E";
       ctx.fillRect(x, y, 2, 2);
     }
   });
   asphaltBump.repeat.set(6, 1);
 
-  // 4. Architectural Concrete / Stucco Plaster + Micro-Bump
+  // 4. Architectural Concrete / Stucco Plaster with Reveal Grooves + Micro-Bump
   const concreteMap = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#E7E2DA";
+    ctx.fillStyle = "#E6E0D6";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2200; i++) {
+    for (let i = 0; i < 2800; i++) {
       const x = (i * 47) % w;
       const y = (i * 113) % h;
-      ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.07)" : "rgba(15,23,42,0.04)";
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.09)" : "rgba(15,23,42,0.055)";
       ctx.fillRect(x, y, 3, 2);
     }
-    ctx.strokeStyle = "rgba(100,116,139,0.1)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(0, 0, w, h / 2);
+    // Crisp architectural panel reveal seams
+    ctx.strokeStyle = "rgba(71,85,105,0.18)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h / 2 - 2);
+    ctx.strokeRect(1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
   });
   concreteMap.colorSpace = THREE.SRGBColorSpace;
   concreteMap.repeat.set(2, 2);
 
   const concreteBump = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#808080";
+    ctx.fillStyle = "#848484";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 2200; i++) {
       const x = (i * 47) % w;
       const y = (i * 113) % h;
-      ctx.fillStyle = i % 2 === 0 ? "#8E8E8E" : "#707070";
+      ctx.fillStyle = i % 2 === 0 ? "#969696" : "#6E6E6E";
       ctx.fillRect(x, y, 3, 2);
     }
+    ctx.strokeStyle = "#3E3E3E";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(1, 1, w - 2, h / 2 - 2);
+    ctx.strokeRect(1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
   });
   concreteBump.repeat.set(2, 2);
 
   // 5. Interlocking Architectural Stone Paver Tiles (Driveway & Walkway)
   const paverMap = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#3E4B5E";
+    ctx.fillStyle = "#384456";
     ctx.fillRect(0, 0, w, h);
     const step = 32;
     for (let y = 0; y < h; y += step) {
       const offset = ((y / step) % 2) * (step / 2);
       for (let x = -step; x < w + step; x += step) {
-        const shade = ((x + y) / step) % 3 === 0 ? "#4E5E75" : ((x + y) / step) % 2 === 0 ? "#46556B" : "#3F4E63";
+        const shade = ((x + y) / step) % 3 === 0 ? "#53647B" : ((x + y) / step) % 2 === 0 ? "#495970" : "#404F65";
         ctx.fillStyle = shade;
         ctx.fillRect(x + offset + 1.5, y + 1.5, step - 3, step - 3);
       }
@@ -196,10 +211,10 @@ export function getTwinTextures(): TwinTextureSet {
   paverMap.repeat.set(3, 3);
 
   const paverBump = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#484848";
+    ctx.fillStyle = "#404040";
     ctx.fillRect(0, 0, w, h);
     const step = 32;
-    ctx.fillStyle = "#A2A2A2";
+    ctx.fillStyle = "#AEAEAE";
     for (let y = 0; y < h; y += step) {
       const offset = ((y / step) % 2) * (step / 2);
       for (let x = -step; x < w + step; x += step) {
@@ -209,23 +224,36 @@ export function getTwinTextures(): TwinTextureSet {
   });
   paverBump.repeat.set(3, 3);
 
-  // 6. Indian Teak Wood Door / Pergola Grain
+  // 6. Indian Teak Wood Door / Pergola Grain + Bump
   const teakWoodMap = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = "#7C4A26";
     ctx.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 6) {
-      ctx.fillStyle = x % 12 === 0 ? "#63381B" : "#925932";
+      ctx.fillStyle = x % 12 === 0 ? "#613619" : "#955A32";
       ctx.fillRect(x, 0, 3, h);
+    }
+    for (let i = 0; i < 400; i++) {
+      ctx.fillStyle = "rgba(40, 20, 8, 0.14)";
+      ctx.fillRect((i * 29) % w, (i * 53) % h, 2, 18);
     }
   });
   teakWoodMap.colorSpace = THREE.SRGBColorSpace;
+
+  const teakWoodBump = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 6) {
+      ctx.fillStyle = x % 12 === 0 ? "#626262" : "#9A9A9A";
+      ctx.fillRect(x, 0, 2, h);
+    }
+  });
 
   // 7. Brushed Aluminum / Industrial Steel + Louver Bump
   const brushedMetalMap = makeCanvas(128, 128, (ctx, w, h) => {
     ctx.fillStyle = "#94A3B8";
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 2) {
-      ctx.fillStyle = y % 4 === 0 ? "rgba(255,255,255,0.1)" : "rgba(15,23,42,0.08)";
+      ctx.fillStyle = y % 4 === 0 ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.09)";
       ctx.fillRect(0, y, w, 1);
     }
   });
@@ -235,14 +263,133 @@ export function getTwinTextures(): TwinTextureSet {
     ctx.fillStyle = "#787878";
     ctx.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 8) {
-      ctx.fillStyle = "#B0B0B0";
+      ctx.fillStyle = "#B6B6B6";
       ctx.fillRect(0, y, w, 3);
-      ctx.fillStyle = "#484848";
+      ctx.fillStyle = "#424242";
       ctx.fillRect(0, y + 3, w, 2);
     }
   });
 
-  // 8. Procedural Cratered Moon Surface Texture
+  // 8. Standing-Seam Architectural Roof Metal (Carport & Parapet)
+  const roofMetalMap = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#202B3D";
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = "#2E3D54";
+      ctx.fillRect(x, 0, 2.5, h);
+      ctx.fillStyle = "#161E2B";
+      ctx.fillRect(x + 2.5, 0, 2, h);
+    }
+  });
+  roofMetalMap.colorSpace = THREE.SRGBColorSpace;
+  roofMetalMap.repeat.set(3, 2);
+
+  const roofMetalBump = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#747474";
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = "#C4C4C4";
+      ctx.fillRect(x, 0, 3, h);
+      ctx.fillStyle = "#484848";
+      ctx.fillRect(x + 3, 0, 2, h);
+    }
+  });
+  roofMetalBump.repeat.set(3, 2);
+
+  // 9. Dark Slate Stone Cladding (Feature Pier & Plinth)
+  const stoneCladdingMap = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#1E2736";
+    ctx.fillRect(0, 0, w, h);
+    const rows = 8;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const offset = (r % 2) * 28;
+      for (let x = -32; x < w + 32; x += 56) {
+        const shade = ((r * 5 + x) % 3 === 0) ? "#293548" : "#222C3D";
+        ctx.fillStyle = shade;
+        ctx.fillRect(x + offset + 1.5, r * rh + 1.5, 53, rh - 3);
+      }
+    }
+  });
+  stoneCladdingMap.colorSpace = THREE.SRGBColorSpace;
+  stoneCladdingMap.repeat.set(2, 3);
+
+  const stoneCladdingBump = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#424242";
+    ctx.fillRect(0, 0, w, h);
+    const rows = 8;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const offset = (r % 2) * 28;
+      for (let x = -32; x < w + 32; x += 56) {
+        ctx.fillStyle = ((r + x) % 2 === 0) ? "#A8A8A8" : "#929292";
+        ctx.fillRect(x + offset + 2, r * rh + 2, 52, rh - 4);
+      }
+    }
+  });
+  stoneCladdingBump.repeat.set(2, 3);
+
+  // 10. Organic Tree Bark & Leaf Foliage Textures
+  const barkMap = makeCanvas(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#5A3E2E";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 180; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#422C1F" : "#6D4D3A";
+      ctx.fillRect((i * 17) % w, (i * 31) % h, 3, 28);
+    }
+  });
+  barkMap.colorSpace = THREE.SRGBColorSpace;
+
+  const barkBump = makeCanvas(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#787878";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 180; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#484848" : "#AEAEAE";
+      ctx.fillRect((i * 17) % w, (i * 31) % h, 3, 28);
+    }
+  });
+
+  const foliageMap = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#2E6D4E";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      const x = (i * 61) % w;
+      const y = (i * 97) % h;
+      ctx.fillStyle = i % 3 === 0 ? "#3E8E63" : i % 3 === 1 ? "#1E4F36" : "#52A877";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5, 3, (i % 6) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  foliageMap.colorSpace = THREE.SRGBColorSpace;
+
+  const foliageBump = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#686868";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      const x = (i * 61) % w;
+      const y = (i * 97) % h;
+      ctx.fillStyle = i % 2 === 0 ? "#B2B2B2" : "#525252";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5, 3, (i % 6) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 11. Woven Carbon-Fiber Micro-Bump (EV Splitter & Trim)
+  const carbonBump = makeCanvas(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = "#686868";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#9C9C9C";
+    for (let y = 0; y < h; y += 4) {
+      for (let x = (y % 8 === 0 ? 0 : 2); x < w; x += 4) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  });
+  carbonBump.repeat.set(8, 8);
+
+  // 12. Procedural Cratered Moon Surface Texture
   const moonMap = makeCanvas(512, 256, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, "#D8E0EC");
@@ -285,23 +432,28 @@ export function getTwinTextures(): TwinTextureSet {
   });
   moonMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 9. City Skyline Glass Window Grid Texture
-  const skylineWindowMap = makeCanvas(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = "#081224";
+  // 13. High-Res Architectural Curtain-Wall Skyline Glass Facade
+  const skylineWindowMap = makeCanvas(512, 1024, (ctx, w, h) => {
+    ctx.fillStyle = "#0B172B";
     ctx.fillRect(0, 0, w, h);
-    const cols = 8;
-    const rows = 20;
+    const cols = 16;
+    const rows = 42;
     const cw = w / cols;
     const ch = h / rows;
     for (let r = 0; r < rows; r++) {
+      // Floor slab spandrel band
+      ctx.fillStyle = "#11223D";
+      ctx.fillRect(0, r * ch, w, 4);
       for (let c = 0; c < cols; c++) {
-        const litSeed = (r * 13 + c * 7) % 11;
-        if (litSeed < 4) {
-          ctx.fillStyle = litSeed === 0 ? "#10D99A" : litSeed === 1 ? "#38BDF8" : "#FDE68A";
-        } else {
-          ctx.fillStyle = "#13233F";
-        }
-        ctx.fillRect(c * cw + 5, r * ch + 5, cw - 10, ch - 10);
+        const seed = (r * 17 + c * 11 + r * c) % 19;
+        let fill = "#162C4D";
+        if (seed === 0 || seed === 7) fill = "#0E7490";
+        else if (seed === 2) fill = "#10B981";
+        else if (seed === 5 || seed === 11) fill = "#93C5FD";
+        else if (seed === 9) fill = "#FDE68A";
+        else if (seed % 3 === 0) fill = "#1E3A63";
+        ctx.fillStyle = fill;
+        ctx.fillRect(c * cw + 2.5, r * ch + 5, cw - 5, ch - 7);
       }
     }
   });
@@ -318,8 +470,18 @@ export function getTwinTextures(): TwinTextureSet {
     paverMap,
     paverBump,
     teakWoodMap,
+    teakWoodBump,
     brushedMetalMap,
     louverBump,
+    roofMetalMap,
+    roofMetalBump,
+    stoneCladdingMap,
+    stoneCladdingBump,
+    barkMap,
+    barkBump,
+    foliageMap,
+    foliageBump,
+    carbonBump,
     moonMap,
     skylineWindowMap,
   };
