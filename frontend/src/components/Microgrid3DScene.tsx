@@ -98,7 +98,7 @@ const SceneContent: React.FC<Microgrid3DSceneProps> = ({
   return (
     <>
       <color attach="background" args={[skyColor]} />
-      <fog attach="fog" args={[skyColor, 28, 70]} />
+      <fog attach="fog" args={[skyColor, 42, 95]} />
 
       <HDREnvironmentRig nightMode={isNight} />
 
@@ -186,6 +186,7 @@ const SceneContent: React.FC<Microgrid3DSceneProps> = ({
         selected={selectedNode === "solar"}
         solarKw={solarKw}
         roofOffsetY={roofOffsetY}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectNode("solar")}
       />
 
@@ -217,6 +218,7 @@ const SceneContent: React.FC<Microgrid3DSceneProps> = ({
         selected={selectedNode === "grid"}
         gridImportKw={gridImportKw}
         gridExportKw={gridExportKw}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectNode("grid")}
       />
 

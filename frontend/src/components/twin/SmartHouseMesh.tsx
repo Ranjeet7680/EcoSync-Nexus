@@ -61,7 +61,14 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
   onSelect,
 }) => {
   const tex = useMemo(() => getTwinTextures(), []);
+  const acFanRef = useRef<THREE.Group>(null);
   const glowIntensity = nightMode ? 1.15 : 0.4;
+
+  useFrame((_, delta) => {
+    if (acFanRef.current && !reducedMotion && loadKw > 0.2) {
+      acFanRef.current.rotation.x += delta * 10.5;
+    }
+  });
   const accentColor = selected ? "#2563EB" : "#000000";
 
   const thermalHue = loadKw > 5 ? "#FF5263" : loadKw > 3 ? "#FFB547" : "#10D99A";
@@ -353,15 +360,25 @@ export const SmartHouseMesh: React.FC<SmartHouseMeshProps> = ({
           </group>
         )}
 
-        {/* HVAC Outdoor Inverter Condenser Unit */}
+        {/* HVAC Outdoor Inverter Condenser Unit with Spinning Fan */}
         <group position={[-3.05, 0.65, 1.15]}>
           <RoundedBox args={[0.38, 0.62, 0.78]} radius={0.03} castShadow>
-            <meshStandardMaterial color="#CBD5E1" metalness={0.4} roughness={0.45} />
+            <meshStandardMaterial map={tex.brushedMetalMap} color="#CBD5E1" metalness={0.4} roughness={0.45} />
           </RoundedBox>
           <mesh position={[-0.2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.2, 0.2, 0.03, 18]} />
-            <meshStandardMaterial color={loadKw > 0.2 ? "#1E293B" : "#475569"} />
+            <meshStandardMaterial color="#0F172A" />
           </mesh>
+          <group ref={acFanRef} position={[-0.22, 0, 0]}>
+            <mesh>
+              <boxGeometry args={[0.014, 0.34, 0.055]} />
+              <meshStandardMaterial color="#94A3B8" metalness={0.75} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[0.014, 0.055, 0.34]} />
+              <meshStandardMaterial color="#94A3B8" metalness={0.75} />
+            </mesh>
+          </group>
         </group>
 
         {/* Attached Modern Carport / Garage Pavilion */}

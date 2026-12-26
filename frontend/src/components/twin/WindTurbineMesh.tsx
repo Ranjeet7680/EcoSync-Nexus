@@ -19,6 +19,9 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
   onSelect,
 }) => {
   const rotorRef = useRef<THREE.Group>(null);
+  const yawRef = useRef<THREE.Group>(null);
+  const anemometerRef = useRef<THREE.Group>(null);
+  const beaconMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const tex = useMemo(() => getTwinTextures(), []);
 
   // Aerodynamic tapered airfoil blade geometry
@@ -48,12 +51,24 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
     };
   }, [bladeGeo]);
 
-  const effectiveSpeed = Math.max(1.2, windSpeedMs + windKw * 0.4);
-  const angularVel = effectiveSpeed * 0.42;
+  const effectiveSpeed = Math.max(1.4, windSpeedMs + windKw * 0.45);
+  const angularVel = effectiveSpeed * 0.46;
 
-  useFrame((_, delta) => {
-    if (rotorRef.current && !reducedMotion) {
+  useFrame(({ clock }, delta) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    if (rotorRef.current) {
       rotorRef.current.rotation.z -= delta * angularVel;
+    }
+    if (anemometerRef.current) {
+      anemometerRef.current.rotation.y += delta * effectiveSpeed * 1.1;
+    }
+    if (yawRef.current) {
+      yawRef.current.rotation.y = Math.sin(t * 0.22) * 0.11;
+    }
+    if (beaconMatRef.current) {
+      const strobe = Math.pow(Math.max(0, Math.sin(t * 3.1)), 6);
+      beaconMatRef.current.emissiveIntensity = 0.4 + strobe * 1.8;
     }
   });
 
@@ -69,7 +84,7 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
       {/* Octagonal Reinforced Concrete Foundation Pad */}
       <mesh position={[0, 0.11, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.68, 0.78, 0.22, 8]} />
-        <meshStandardMaterial color="#475569" roughness={0.85} />
+        <meshStandardMaterial map={tex.concreteMap} color="#475569" roughness={0.85} />
       </mesh>
       <mesh position={[0, 0.25, 0]} castShadow>
         <cylinderGeometry args={[0.32, 0.38, 0.08, 16]} />
@@ -95,8 +110,8 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
         <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.35} />
       </mesh>
 
-      {/* Nacelle & Generator Housing at Top */}
-      <group position={[0, 5.46, 0]}>
+      {/* Yawing Nacelle & Generator Housing at Top */}
+      <group ref={yawRef} position={[0, 5.46, 0]}>
         {/* Yaw Collar */}
         <mesh position={[0, -0.08, 0]}>
           <cylinderGeometry args={[0.14, 0.14, 0.14, 16]} />
@@ -106,20 +121,39 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
         <mesh position={[0, 0.06, -0.18]} castShadow>
           <boxGeometry args={[0.36, 0.34, 0.88]} />
           <meshStandardMaterial
+            map={tex.brushedMetalMap}
             color={selected ? "#BAE6FD" : "#F1F5F9"}
             metalness={0.45}
             roughness={0.28}
           />
         </mesh>
-        {/* Rear Generator Cooling Vents & Aviation Beacon */}
+        {/* Rear Generator Cooling Vents & Aviation Strobe Beacon */}
         <mesh position={[0, 0.06, -0.64]}>
           <boxGeometry args={[0.3, 0.24, 0.06]} />
           <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
         </mesh>
-        <mesh position={[0, 0.26, -0.45]}>
-          <sphereGeometry args={[0.035, 10, 10]} />
-          <meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={1.2} />
+        <mesh position={[0, 0.27, -0.45]}>
+          <sphereGeometry args={[0.04, 12, 12]} />
+          <meshStandardMaterial ref={beaconMatRef} color="#EF4444" emissive="#EF4444" emissiveIntensity={1.4} />
         </mesh>
+
+        {/* Spinning Rear Weather Anemometer Cup Sensor */}
+        <group position={[0, 0.29, -0.58]}>
+          <mesh position={[0, -0.04, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.08, 8]} />
+            <meshStandardMaterial color="#94A3B8" metalness={0.8} />
+          </mesh>
+          <group ref={anemometerRef}>
+            <mesh>
+              <boxGeometry args={[0.18, 0.012, 0.012]} />
+              <meshStandardMaterial color="#CBD5E1" metalness={0.8} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[0.012, 0.012, 0.18]} />
+              <meshStandardMaterial color="#CBD5E1" metalness={0.8} />
+            </mesh>
+          </group>
+        </group>
 
         {/* Rotating 3-Blade Hub */}
         <group ref={rotorRef} position={[0, 0.06, 0.32]}>
@@ -131,11 +165,7 @@ export const WindTurbineMesh: React.FC<WindTurbineMeshProps> = ({
           {[0, 1, 2].map((b) => (
             <group key={b} rotation={[0, 0, (b * Math.PI * 2) / 3]}>
               <mesh geometry={bladeGeo} position={[0, 0.06, 0]} rotation={[0.08, 0.14, 0]} castShadow>
-                <meshStandardMaterial
-                  color={selected ? "#E0F2FE" : "#F8FAFC"}
-                  metalness={0.22}
-                  roughness={0.22}
-                />
+                <meshStandardMaterial color={selected ? "#E0F2FE" : "#F8FAFC"} metalness={0.22} roughness={0.22} />
               </mesh>
             </group>
           ))}

@@ -559,7 +559,7 @@ export const DigitalTwinPage: React.FC = () => {
           </div>
         </div>
 
-        <DigitalTwinStage snapshot={snapshot} heightClass="h-[380px] sm:h-[480px] lg:h-[560px]" showFullControls forceInteractive3D />
+        <DigitalTwinStage snapshot={snapshot} heightClass="h-[400px] sm:h-[500px] lg:h-[580px]" showFullControls forceInteractive3D />
       </div>
     </div>
   );

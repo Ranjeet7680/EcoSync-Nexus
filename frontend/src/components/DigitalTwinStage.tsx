@@ -337,20 +337,20 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                 }}
               />
 
-              {/* Single Clean Overlay Controls Bar */}
+              {/* Two-Group Glassmorphic Overlay Controls Bar */}
               {(!compact || showFullControls) && (
-                <div className="absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div className="absolute top-3 inset-x-3 z-10 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
                   {!compact ? (
-                    <div className="flex flex-wrap gap-1.5 pointer-events-auto">
+                    <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg pointer-events-auto">
                       {(["building", "solar", "battery", "wind", "ev", "grid"] as TwinNodeId[]).map((nid) => (
                         <button
                           key={nid}
                           type="button"
                           onClick={() => handleSelectAsset(nid, true)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border transition-colors ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-label transition-all ${
                             selectedNode === nid
-                              ? "bg-emerald-green text-on-emerald-green border-emerald-green"
-                              : "bg-[#091321]/85 text-slate-100 border-slate-700 hover:border-emerald-green/60"
+                              ? "bg-emerald-green text-on-emerald-green font-semibold shadow-sm"
+                              : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
                           }`}
                         >
                           <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
@@ -366,107 +366,120 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
 
                   {showFullControls && (
                     <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto ml-auto">
-                      <button
-                        type="button"
-                        onClick={() => setTimeOfDay((t) => TIME_ORDER[(TIME_ORDER.indexOf(t) + 1) % TIME_ORDER.length])}
-                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label capitalize hover:border-emerald-green/60"
-                      >
-                        Sky: {timeOfDay}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setWeather((w) => WEATHER_ORDER[(WEATHER_ORDER.indexOf(w) + 1) % WEATHER_ORDER.length])}
-                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label capitalize hover:border-cyan-accent/60"
-                      >
-                        Weather: {weather}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTransparentWalls((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          transparentWalls
-                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        X-Ray
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setExploded((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          exploded
-                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        Explode
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setUndergroundCables((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          undergroundCables
-                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        Cables
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setThermalMode((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          thermalMode
-                            ? "bg-amber-warn/20 border-amber-warn text-amber-warn"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        Thermal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowFlows((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          showFlows
-                            ? "bg-emerald-green/20 border-emerald-green text-emerald-green"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        Flows: {showFlows ? "On" : "Off"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTourActive((v) => !v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
-                          tourActive
-                            ? "bg-purple-accent/25 border-purple-accent text-purple-accent"
-                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        {tourActive ? "Stop Tour" : "Tour"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCaptureScreenshot}
-                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
-                      >
-                        PNG
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetView}
-                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
-                      >
-                        Reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleToggleFullscreen}
-                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
-                      >
-                        {isFullscreen ? "Exit" : "Full"}
-                      </button>
+                      {/* Sky & Weather Capsule */}
+                      <div className="flex items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg">
+                        <button
+                          type="button"
+                          onClick={() => setTimeOfDay((t) => TIME_ORDER[(TIME_ORDER.indexOf(t) + 1) % TIME_ORDER.length])}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize hover:bg-slate-800/80 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[13px] text-amber-warn" aria-hidden="true">
+                            {timeOfDay === "night" ? "dark_mode" : timeOfDay === "day" ? "light_mode" : "wb_twilight"}
+                          </span>
+                          <span>Sky: {timeOfDay}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWeather((w) => WEATHER_ORDER[(WEATHER_ORDER.indexOf(w) + 1) % WEATHER_ORDER.length])}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize hover:bg-slate-800/80 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[13px] text-cyan-accent" aria-hidden="true">
+                            {weather === "clear" ? "wb_sunny" : weather === "cloudy" ? "cloud" : "rainy"}
+                          </span>
+                          <span>{weather}</span>
+                        </button>
+                      </div>
+
+                      {/* Diagnostics & View Tools Capsule */}
+                      <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg">
+                        <button
+                          type="button"
+                          onClick={() => setTransparentWalls((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            transparentWalls
+                              ? "bg-cyan-accent/20 text-cyan-accent border border-cyan-accent/50"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          X-Ray
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExploded((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            exploded
+                              ? "bg-cyan-accent/20 text-cyan-accent border border-cyan-accent/50"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          Explode
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUndergroundCables((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            undergroundCables
+                              ? "bg-cyan-accent/20 text-cyan-accent border border-cyan-accent/50"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          Cables
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setThermalMode((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            thermalMode
+                              ? "bg-amber-warn/20 text-amber-warn border border-amber-warn/50"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          Thermal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowFlows((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            showFlows
+                              ? "bg-emerald-green/20 text-emerald-green border border-emerald-green/45"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          Flows: {showFlows ? "On" : "Off"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTourActive((v) => !v)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-label transition-colors ${
+                            tourActive
+                              ? "bg-purple-accent/25 text-purple-accent border border-purple-accent/50"
+                              : "text-slate-200 hover:bg-slate-800/80"
+                          }`}
+                        >
+                          {tourActive ? "Stop" : "Tour"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCaptureScreenshot}
+                          className="px-2.5 py-1 rounded-full text-slate-200 text-[11px] font-label hover:bg-slate-800/80 transition-colors"
+                        >
+                          PNG
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetView}
+                          className="px-2.5 py-1 rounded-full text-slate-200 text-[11px] font-label hover:bg-slate-800/80 transition-colors"
+                        >
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleFullscreen}
+                          className="px-2.5 py-1 rounded-full text-slate-200 text-[11px] font-label hover:bg-slate-800/80 transition-colors"
+                        >
+                          {isFullscreen ? "Exit" : "Full"}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -474,7 +487,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
 
               {/* Floor Filter Bar + Legend when Full Controls are Visible */}
               {showFullControls && (
-                <div className="hidden md:flex absolute bottom-3 right-3 z-10 items-center gap-2 rounded-lg bg-[#091321]/90 backdrop-blur-md border border-slate-700/80 px-2.5 py-1.5 text-[10px]">
+                <div className="hidden md:flex absolute bottom-3.5 right-3.5 z-10 items-center gap-2 rounded-full bg-[#091321]/88 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 text-[10px] shadow-lg">
                   <span className="text-slate-400">Floor:</span>
                   {(["all", "gf", "ff", ...(activeSiteId === "office" ? ["rf"] : [])] as ("all" | "gf" | "ff" | "rf")[]).map(
                     (f) => (
@@ -482,8 +495,8 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                         key={f}
                         type="button"
                         onClick={() => setFloorFilter(f)}
-                        className={`px-2 py-0.5 rounded uppercase font-label ${
-                          floorFilter === f ? "bg-emerald-green text-on-emerald-green" : "text-slate-300 hover:bg-slate-800"
+                        className={`px-2 py-0.5 rounded-full uppercase font-label transition-colors ${
+                          floorFilter === f ? "bg-emerald-green text-on-emerald-green font-semibold" : "text-slate-300 hover:bg-slate-800"
                         }`}
                       >
                         {f === "all" ? "All" : f === "gf" ? "L1" : f === "ff" ? "L2" : "L3"}
@@ -500,42 +513,53 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
               )}
 
               {/* Compact Floating Asset Inspection Overlay */}
-              {!compact && showFullControls && showFloatingCard && (
-                <div className="hidden sm:flex absolute bottom-3 left-3 z-10 max-w-xs w-full rounded-lg bg-[#091321]/95 backdrop-blur-md border border-emerald-green/45 p-3 flex-col gap-2 shadow-2xl">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="material-symbols-outlined text-emerald-green text-[18px] shrink-0" aria-hidden="true">
-                        {activeInfo.icon}
-                      </span>
-                      <span className="font-title text-label-md text-slate-100 truncate">{activeInfo.title}</span>
+              {!compact && showFullControls && (
+                showFloatingCard ? (
+                  <div className="hidden sm:flex absolute bottom-3.5 left-3.5 z-10 max-w-[295px] w-full rounded-xl bg-[#091321]/92 backdrop-blur-md border border-emerald-green/45 p-3 flex-col gap-1.5 shadow-2xl">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="material-symbols-outlined text-emerald-green text-[18px] shrink-0" aria-hidden="true">
+                          {activeInfo.icon}
+                        </span>
+                        <span className="font-title text-label-md text-slate-100 truncate">{activeInfo.title}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowFloatingCard(false)}
+                        aria-label="Hide floating telemetry card"
+                        className="text-slate-400 hover:text-slate-100"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">close</span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowFloatingCard(false)}
-                      aria-label="Hide floating telemetry card"
-                      className="text-slate-400 hover:text-slate-100"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">close</span>
-                    </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-body text-[11px] text-cyan-accent truncate">{activeInfo.status}</span>
+                      <span className="font-mono text-mono-sm text-emerald-green shrink-0">{activeInfo.metric}</span>
+                    </div>
+                    <p className="font-body text-[11px] text-slate-300 line-clamp-2">{activeInfo.desc}</p>
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-700/80">
+                      <button
+                        type="button"
+                        onClick={() => setFocusTrigger((n) => n + 1)}
+                        className="text-[11px] font-label text-slate-100 hover:text-emerald-green"
+                      >
+                        Focus Camera
+                      </button>
+                      <Link to={activeInfo.route} className="text-[11px] font-label text-cyan-accent hover:underline">
+                        Open Module →
+                      </Link>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-body text-[11px] text-cyan-accent truncate">{activeInfo.status}</span>
-                    <span className="font-mono text-mono-sm text-emerald-green shrink-0">{activeInfo.metric}</span>
-                  </div>
-                  <p className="font-body text-[11px] text-slate-300">{activeInfo.desc}</p>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-700/80">
-                    <button
-                      type="button"
-                      onClick={() => setFocusTrigger((n) => n + 1)}
-                      className="text-[11px] font-label text-slate-100 hover:text-emerald-green"
-                    >
-                      Focus Camera
-                    </button>
-                    <Link to={activeInfo.route} className="text-[11px] font-label text-cyan-accent hover:underline">
-                      Open Module →
-                    </Link>
-                  </div>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowFloatingCard(true)}
+                    className="hidden sm:inline-flex items-center gap-1.5 absolute bottom-3.5 left-3.5 z-10 px-3 py-1.5 rounded-full bg-[#091321]/88 backdrop-blur-md border border-emerald-green/40 text-slate-100 text-[11px] font-label hover:border-emerald-green"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-emerald-green" aria-hidden="true">info</span>
+                    <span>Asset Card</span>
+                  </button>
+                )
               )}
             </div>
           </Suspense>

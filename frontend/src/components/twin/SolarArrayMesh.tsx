@@ -1,16 +1,28 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
 import { getTwinTextures } from "./twinTextures";
 
 interface SolarArrayMeshProps {
   selected: boolean;
   solarKw: number;
   roofOffsetY?: number;
+  reducedMotion?: boolean;
   onSelect: () => void;
 }
 
-export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarKw, roofOffsetY = 0, onSelect }) => {
+export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({
+  selected,
+  solarKw,
+  roofOffsetY = 0,
+  reducedMotion = false,
+  onSelect,
+}) => {
   const tex = useMemo(() => getTwinTextures(), []);
   const active = solarKw > 0.05;
+  const inverterLedRef = useRef<THREE.MeshStandardMaterial>(null);
+  const dcRingRef = useRef<THREE.Mesh>(null);
+  const glassRefs = useRef<(THREE.MeshPhysicalMaterial | null)[]>([]);
 
   // 2 rows x 4 columns tilted rooftop PV modules seated cleanly on roof y = 4.15 + roofOffsetY
   const panelPositions: [number, number, number][] = [];
@@ -19,6 +31,32 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarK
       panelPositions.push([-3.1 + col * 1.12, 4.48 + roofOffsetY, -2.55 + row * 1.45]);
     }
   }
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (inverterLedRef.current) {
+      if (!active || reducedMotion) {
+        inverterLedRef.current.emissiveIntensity = active ? 1.1 : 0.15;
+      } else {
+        inverterLedRef.current.emissiveIntensity = 0.85 + 0.55 * Math.sin(t * 3.8);
+      }
+    }
+    if (dcRingRef.current) {
+      if (!active || reducedMotion) {
+        dcRingRef.current.position.y = 2.85 + roofOffsetY / 2;
+      } else {
+        const span = 2.5 + roofOffsetY;
+        const progress = (t * 0.75) % 1;
+        dcRingRef.current.position.y = 4.05 + roofOffsetY - progress * span;
+      }
+    }
+    if (!reducedMotion && active) {
+      glassRefs.current.forEach((mat, i) => {
+        if (!mat) return;
+        mat.emissiveIntensity = (selected ? 0.32 : 0.14) + Math.sin(t * 2.1 + i * 0.45) * 0.06;
+      });
+    }
+  });
 
   return (
     <group
@@ -66,17 +104,20 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarK
             <mesh position={[0, 0.024, 0]}>
               <boxGeometry args={[0.96, 0.012, 1.16]} />
               <meshPhysicalMaterial
+                ref={(el) => {
+                  glassRefs.current[idx] = el;
+                }}
                 map={tex.solarCellMap}
                 bumpMap={tex.solarCellBump}
                 bumpScale={0.008}
                 color="#0F2957"
                 metalness={0.25}
-                roughness={0.12}
+                roughness={0.1}
                 clearcoat={1}
-                clearcoatRoughness={0.06}
-                reflectivity={0.95}
-                emissive={selected ? "#06D6F5" : active ? "#071E3D" : "#000000"}
-                emissiveIntensity={selected ? 0.32 : 0.12}
+                clearcoatRoughness={0.05}
+                reflectivity={0.96}
+                emissive={selected ? "#06D6F5" : active ? "#0B3A75" : "#000000"}
+                emissiveIntensity={selected ? 0.32 : 0.14}
               />
             </mesh>
           </group>
@@ -93,21 +134,37 @@ export const SolarArrayMesh: React.FC<SolarArrayMeshProps> = ({ selected, solarK
         <meshStandardMaterial color="#475569" metalness={0.75} roughness={0.3} />
       </mesh>
 
-      {/* Wall-Mounted Hybrid Solar Inverter (East Utility Wall of Neem House) */}
+      {/* Energized DC Flow Ring Traveling Down Conduit */}
+      {active && (
+        <mesh ref={dcRingRef} position={[1.42, 2.85 + roofOffsetY / 2, -1.5]}>
+          <torusGeometry args={[0.065, 0.018, 8, 16]} />
+          <meshStandardMaterial color="#10D99A" emissive="#10D99A" emissiveIntensity={1.6} />
+        </mesh>
+      )}
+
+      {/* Wall-Mounted Hybrid Solar Inverter (East Utility Wall) */}
       <group position={[1.48, 1.38, -1.5]}>
         <mesh castShadow>
           <boxGeometry args={[0.2, 0.68, 0.48]} />
-          <meshStandardMaterial color="#E2E8F0" metalness={0.45} roughness={0.35} />
+          <meshStandardMaterial map={tex.brushedMetalMap} color="#E2E8F0" metalness={0.45} roughness={0.32} />
         </mesh>
-        {/* Inverter status strip & LCD readout */}
+        {/* Inverter status strip & pulsing MPPT LCD readout */}
         <mesh position={[0.11, 0.14, 0]}>
           <boxGeometry args={[0.02, 0.18, 0.26]} />
           <meshStandardMaterial
+            ref={inverterLedRef}
             color={active ? "#10B981" : "#475569"}
             emissive={active ? "#10B981" : "#000000"}
             emissiveIntensity={active ? 1.1 : 0}
           />
         </mesh>
+        {/* Inverter Bottom Cooling Heatsink Fins */}
+        {[-0.14, -0.05, 0.05, 0.14].map((fz) => (
+          <mesh key={fz} position={[0.06, -0.22, fz]}>
+            <boxGeometry args={[0.12, 0.18, 0.025]} />
+            <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+          </mesh>
+        ))}
       </group>
     </group>
   );

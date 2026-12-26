@@ -23,20 +23,46 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
 }) => {
   const tex = useMemo(() => getTwinTextures(), []);
   const pulseMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const fanRefs = useRef<(THREE.Group | null)[]>([]);
+  const segRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
 
   const isCharging = chargeKw > 0.05;
   const isDischarging = dischargeKw > 0.05;
   const statusColor = isCharging ? "#10B981" : isDischarging ? "#06D6F5" : "#3B82F6";
   const litSegments = Math.max(1, Math.min(5, Math.round((socPct / 100) * 5)));
 
-  useFrame(({ clock }) => {
-    if (!pulseMatRef.current) return;
-    if (reducedMotion || (!isCharging && !isDischarging)) {
-      pulseMatRef.current.emissiveIntensity = selected ? 1.2 : 0.7;
-      return;
+  useFrame(({ clock }, delta) => {
+    const t = clock.getElapsedTime();
+    if (pulseMatRef.current) {
+      if (reducedMotion || (!isCharging && !isDischarging)) {
+        pulseMatRef.current.emissiveIntensity = selected ? 1.2 : 0.7;
+      } else {
+        pulseMatRef.current.emissiveIntensity = 0.7 + 0.65 * Math.sin(t * 3.8);
+      }
     }
-    const wave = 0.65 + 0.55 * Math.sin(clock.getElapsedTime() * 3.6);
-    pulseMatRef.current.emissiveIntensity = wave;
+
+    // Spin top cooling fans across all 3 BESS cabinets
+    const fanSpeed = isCharging || isDischarging ? 9.5 : 2.2;
+    if (!reducedMotion) {
+      fanRefs.current.forEach((fan) => {
+        if (fan) fan.rotation.y += delta * fanSpeed;
+      });
+    }
+
+    // Cascading LED charge/discharge wave across the 5 SoC segments
+    if (!reducedMotion && (isCharging || isDischarging)) {
+      const waveIdx = isCharging ? (t * 3.2) % 5 : 4 - ((t * 3.2) % 5);
+      segRefs.current.forEach((mat, i) => {
+        if (!mat) return;
+        const seg = i % 5;
+        if (seg < litSegments) {
+          const dist = Math.abs(seg - waveIdx);
+          mat.emissiveIntensity = dist < 1.0 ? 1.85 : 0.95;
+        } else {
+          mat.emissiveIntensity = 0;
+        }
+      });
+    }
   });
 
   return (
@@ -50,7 +76,7 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
       {/* Concrete Equipment Pad */}
       <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
         <boxGeometry args={[2.15, 0.1, 1.08]} />
-        <meshStandardMaterial color="#475569" roughness={0.85} />
+        <meshStandardMaterial map={tex.concreteMap} color="#475569" roughness={0.85} />
       </mesh>
 
       {/* 3 Industrial LiFePO4 Battery Storage Cabinets */}
@@ -60,6 +86,8 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
           <RoundedBox args={[0.56, 1.08, 0.74]} radius={0.03} castShadow receiveShadow>
             <meshStandardMaterial
               map={tex.brushedMetalMap}
+              bumpMap={tex.louverBump}
+              bumpScale={0.008}
               color={selected ? "#334155" : "#1E293B"}
               emissive={selected ? "#10B981" : "#000000"}
               emissiveIntensity={selected ? 0.22 : 0}
@@ -68,11 +96,35 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
             />
           </RoundedBox>
 
-          {/* Top Cooling Hood & Ventilation Louver Grilles */}
+          {/* Top Cooling Hood & Spinning Exhaust Fan */}
           <mesh position={[0, 0.56, 0]} castShadow>
             <boxGeometry args={[0.58, 0.05, 0.76]} />
             <meshStandardMaterial color="#0F172A" metalness={0.8} roughness={0.28} />
           </mesh>
+          <group position={[0, 0.59, 0]}>
+            <mesh>
+              <cylinderGeometry args={[0.16, 0.16, 0.02, 16]} />
+              <meshStandardMaterial color="#050B14" roughness={0.6} />
+            </mesh>
+            <group
+              ref={(el) => {
+                fanRefs.current[cabIdx] = el;
+              }}
+              position={[0, 0.015, 0]}
+            >
+              <mesh>
+                <cylinderGeometry args={[0.04, 0.04, 0.02, 10]} />
+                <meshStandardMaterial color="#94A3B8" metalness={0.7} />
+              </mesh>
+              {[0, Math.PI / 2].map((ang, bi) => (
+                <mesh key={bi} rotation={[0, ang, 0]}>
+                  <boxGeometry args={[0.26, 0.008, 0.045]} />
+                  <meshStandardMaterial color={statusColor} emissive={statusColor} emissiveIntensity={0.45} />
+                </mesh>
+              ))}
+            </group>
+          </group>
+
           {[0.32, 0.37, 0.42].map((ly) => (
             <mesh key={ly} position={[0, ly, 0.375]}>
               <boxGeometry args={[0.42, 0.022, 0.02]} />
@@ -88,7 +140,7 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
             </mesh>
           ))}
 
-          {/* Dynamic 5-Segment SoC Bar LED Indicator on Right Cabinet / Center */}
+          {/* Dynamic 5-Segment SoC Bar LED Indicator */}
           <group position={[0.2, -0.02, 0.382]}>
             {[0, 1, 2, 3, 4].map((seg) => {
               const lit = seg < litSegments;
@@ -96,6 +148,9 @@ export const BatterySystemMesh: React.FC<BatterySystemMeshProps> = ({
                 <mesh key={seg} position={[0, -0.22 + seg * 0.11, 0]}>
                   <boxGeometry args={[0.045, 0.075, 0.015]} />
                   <meshStandardMaterial
+                    ref={(el) => {
+                      segRefs.current[cabIdx * 5 + seg] = el;
+                    }}
                     color={lit ? statusColor : "#334155"}
                     emissive={lit ? statusColor : "#000000"}
                     emissiveIntensity={lit ? 1.15 : 0}
