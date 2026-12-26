@@ -627,19 +627,56 @@ export const ForecastPage: React.FC = () => {
   }, [pts, selectedSeriesData, textColor, lineColor]);
 
   const fiOption: echarts.EChartsOption = useMemo(() => {
-    const fi = fcQuery.data?.feature_importance || [
-      { feature: "Lag-24h Consumption", weight_pct: 34 },
-      { feature: "Hour-of-Day Cyclical", weight_pct: 25 },
-      { feature: "Rolling 6h Mean", weight_pct: 19 },
-      { feature: "Solar Irradiance", weight_pct: 14 },
-      { feature: "Day-of-Week / Tariff", weight_pct: 8 },
-    ];
+    const rawFi =
+      (fcQuery.data?.feature_importance as Array<{ feature: string; weight_pct?: number; weight?: number }> | undefined) || [
+        { feature: "Lag-24h Consumption", weight_pct: 34 },
+        { feature: "Hour-of-Day Cyclical", weight_pct: 25 },
+        { feature: "Rolling 6h Mean", weight_pct: 19 },
+        { feature: "Solar Irradiance", weight_pct: 14 },
+        { feature: "Day-of-Week / Tariff", weight_pct: 8 },
+      ];
+    const fi = [...rawFi]
+      .map((f) => ({
+        feature: f.feature,
+        pct: f.weight_pct ?? Math.round((f.weight ?? 0) * 100),
+      }))
+      .sort((a, b) => a.pct - b.pct);
     return {
-      tooltip: { trigger: "axis" },
-      grid: { top: 10, right: 24, bottom: 20, left: 135 },
-      xAxis: { type: "value", axisLabel: { color: textColor, formatter: "{value}%" }, splitLine: { lineStyle: { color: lineColor, type: "dashed" } } },
-      yAxis: { type: "category", data: fi.map((f) => f.feature), axisLabel: { color: textColor, fontSize: 11 } },
-      series: [{ type: "bar", data: fi.map((f) => f.weight_pct), itemStyle: { color: "#10D99A", borderRadius: [0, 4, 4, 0] } }],
+      tooltip: { trigger: "axis", formatter: "{b}: {c}%" },
+      grid: { top: 8, right: 38, bottom: 22, left: 10, containLabel: true },
+      xAxis: {
+        type: "value",
+        max: (val) => Math.max(40, Math.ceil(val.max / 10) * 10),
+        axisLabel: { color: textColor, formatter: "{value}%" },
+        splitLine: { lineStyle: { color: lineColor, type: "dashed" } },
+      },
+      yAxis: {
+        type: "category",
+        data: fi.map((f) => f.feature),
+        axisLabel: { color: textColor, fontSize: 11 },
+      },
+      series: [
+        {
+          type: "bar",
+          barMaxWidth: 16,
+          data: fi.map((f) => f.pct),
+          label: { show: true, position: "right", formatter: "{c}%", color: textColor, fontSize: 11 },
+          itemStyle: {
+            borderRadius: [0, 6, 6, 0],
+            color: {
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 1,
+              y2: 0,
+              colorStops: [
+                { offset: 0, color: "#10D99A" },
+                { offset: 1, color: "#00D9FF" },
+              ],
+            },
+          },
+        },
+      ],
     };
   }, [fcQuery.data, textColor, lineColor]);
 

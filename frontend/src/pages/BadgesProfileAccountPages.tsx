@@ -214,37 +214,46 @@ export const BadgesPage: React.FC = () => {
               <div
                 key={d.iso}
                 title={d.iso}
-                className={`h-10 rounded-lg border flex flex-col items-center justify-center font-mono text-[11px] ${
+                className={`h-11 rounded-xl border flex flex-col items-center justify-center gap-0.5 font-mono text-[11px] transition-colors ${
                   d.done
-                    ? "bg-emerald-green/20 border-emerald-green text-emerald-green font-bold"
+                    ? "bg-emerald-green/18 border-emerald-green/60 text-emerald-green font-bold"
                     : d.isToday
-                      ? "bg-amber-warn/15 border-amber-warn text-amber-warn"
-                      : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-slate-400"
+                      ? "bg-amber-warn/15 border-amber-warn/70 text-amber-warn font-semibold"
+                      : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
                 }`}
               >
-                <span>{d.done ? "🔥" : "·"}</span>
-                <span>{d.dayNum}</span>
+                {d.done ? (
+                  <span className="text-[11px] leading-none" aria-hidden="true">🔥</span>
+                ) : (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${d.isToday ? "bg-amber-warn animate-pulse" : "bg-slate-500/50"}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="leading-none">{d.dayNum}</span>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {DAILY_MISSIONS.map((m) => {
               const done = streak.completedMissionIds.includes(m.id);
               return (
                 <div
                   key={m.id}
-                  className="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-2 text-xs"
+                  className="eco-card p-3.5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-2.5 text-xs hover:border-cyan-accent/45"
                 >
-                  <Link to={m.route} className="font-medium hover:text-cyan-accent">
+                  <Link to={m.route} className="font-medium text-light-on-surface dark:text-dark-on-surface hover:text-cyan-accent transition-colors">
                     {m.title}
                   </Link>
                   <button
                     type="button"
                     disabled={done}
                     onClick={() => handleCompleteMission(m.id, m.xp)}
-                    className={`self-start px-3 py-1 rounded-full font-mono text-[11px] ${
-                      done ? "bg-emerald-green/20 text-emerald-green" : "bg-cyan-accent/20 text-cyan-accent hover:bg-cyan-accent/30"
+                    className={`self-start px-3 py-1.5 rounded-full font-mono text-[11px] font-semibold transition-colors ${
+                      done
+                        ? "bg-emerald-green/20 border border-emerald-green/40 text-emerald-green"
+                        : "bg-cyan-accent/15 border border-cyan-accent/45 text-cyan-accent hover:bg-cyan-accent hover:text-slate-950"
                     }`}
                   >
                     {done ? "✓ Claimed" : `Claim +${m.xp} XP`}

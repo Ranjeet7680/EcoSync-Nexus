@@ -283,30 +283,101 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col pb-28 lg:pb-20">
-        {/* Desktop Sticky Header */}
-        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-xl bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-page-margin py-3 items-center justify-between gap-3 shadow-[0_6px_24px_rgba(5,11,20,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="min-w-0">
-              <h1 className="font-headline text-headline-md tracking-tight truncate">{heading}</h1>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {sub}
-              </p>
-            </div>
-            <span
-              role="status"
-              title="Active telemetry source"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-emerald-green/30 font-label text-[11px] whitespace-nowrap shrink-0"
-            >
-              <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${dsMeta.dot}`} aria-hidden="true" />
-              <span>
-                {dsMeta.label}
-                {mode === "reference" ? " · Reference" : ""}
+      <div className="flex-1 min-w-0 flex flex-col pb-28 lg:pb-24">
+        {/* Desktop Sticky Two-Row Header */}
+        <header className="hidden lg:flex flex-col gap-2.5 sticky top-0 z-20 backdrop-blur-xl bg-light-surface/88 dark:bg-dark-surface/88 border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-page-margin py-3 shadow-[0_6px_24px_rgba(5,11,20,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+          {/* Row 1: Full Title, Status & Account Cluster */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="min-w-0">
+                <h1 className="font-headline text-headline-md tracking-tight leading-tight">{heading}</h1>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {sub}
+                </p>
+              </div>
+              <span
+                role="status"
+                title="Active telemetry source"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-emerald-green/30 font-label text-[11px] whitespace-nowrap shrink-0"
+              >
+                <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${dsMeta.dot}`} aria-hidden="true" />
+                <span>
+                  {dsMeta.label}
+                  {mode === "reference" ? " · Reference" : ""}
+                </span>
               </span>
-            </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/notifications"
+                aria-label="Notifications"
+                title="Notifications"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  notifications
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Theme mode (${themePreference})`}
+                title={`Theme: ${themePreference.toUpperCase()}`}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {themeIcon}
+                </span>
+              </button>
+
+              <Link
+                to="/badges"
+                title="Daily Streak & 50 Achievement Badges"
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs font-semibold hover:bg-amber-warn/25 transition-colors whitespace-nowrap"
+              >
+                <span aria-hidden="true">🔥</span>
+                <span>{streakSummary.currentStreak}d</span>
+              </Link>
+
+              <Link
+                to="/profile"
+                title="Operator Profile & AI DP"
+                className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50 transition-colors whitespace-nowrap"
+              >
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Profile Avatar" className="w-6 h-6 rounded-full object-cover" />
+                ) : (
+                  <span className="w-6 h-6 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center">
+                    {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="text-xs font-label max-w-[120px] truncate">{user?.full_name || "Profile"}</span>
+              </Link>
+
+              {authenticated ? (
+                <Link
+                  to="/logout"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10 transition-colors whitespace-nowrap"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
+                  <span>Logout</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm font-semibold hover:brightness-110 transition-all whitespace-nowrap"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">login</span>
+                  <span>Sign In</span>
+                </Link>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {/* Row 2: Environment Switcher & Quick Controls */}
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-light-outline-variant/45 dark:border-dark-outline-variant/55">
             <div
               role="tablist"
               aria-label="Environment switcher"
@@ -321,7 +392,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveSite(tab.id)}
-                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors duration-state-change ${
+                    className={`relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors duration-state-change ${
                       active
                         ? "text-light-on-surface dark:text-dark-on-surface font-semibold"
                         : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
@@ -348,102 +419,50 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setGuidedDemoOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-full bg-cyan-accent/12 border border-cyan-accent/35 text-cyan-accent font-label text-label-sm hover:bg-cyan-accent/20 transition-colors whitespace-nowrap"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">play_circle</span>
-              <span>Guided Demo</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-emerald-green/50 transition-colors whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">search</span>
+                <span>Jump to module</span>
+                <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high">Ctrl+K</kbd>
+              </button>
 
-            <button
-              type="button"
-              onClick={toggleDensity}
-              aria-label="Toggle compact or comfortable density"
-              title={`Density: ${density}`}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {density === "compact" ? "density_small" : "density_medium"}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setGuidedDemoOpen(true)}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-cyan-accent/12 border border-cyan-accent/35 text-cyan-accent font-label text-label-sm hover:bg-cyan-accent/20 transition-colors whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">play_circle</span>
+                <span>Start Guided Demo</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => void toggleDashboardFullscreen()}
-              aria-label="Toggle fullscreen dashboard"
-              title="Fullscreen mode"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {isFullscreen ? "fullscreen_exit" : "fullscreen"}
-              </span>
-            </button>
-
-            <Link
-              to="/notifications"
-              aria-label="Notifications"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                notifications
-              </span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Theme mode (${themePreference})`}
-              title={`Theme: ${themePreference.toUpperCase()}`}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {themeIcon}
-              </span>
-            </button>
-
-            <Link
-              to="/badges"
-              title="Daily Streak & 50 Achievement Badges"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs hover:bg-amber-warn/25"
-            >
-              <span aria-hidden="true">🔥</span>
-              <span>{streakSummary.currentStreak}d</span>
-            </Link>
-
-            <Link
-              to="/profile"
-              title="Operator Profile & AI DP"
-              className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="Profile Avatar" className="w-7 h-7 rounded-full object-cover" />
-              ) : (
-                <span className="w-7 h-7 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center">
-                  {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+              <button
+                type="button"
+                onClick={toggleDensity}
+                aria-label="Toggle compact or comfortable density"
+                title={`Density: ${density}`}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                  {density === "compact" ? "density_small" : "density_medium"}
                 </span>
-              )}
-              <span className="text-xs font-label max-w-[90px] truncate">{user?.full_name || "Profile"}</span>
-            </Link>
+              </button>
 
-            {authenticated ? (
-              <Link
-                to="/logout"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10 whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => void toggleDashboardFullscreen()}
+                aria-label="Toggle fullscreen dashboard"
+                title="Fullscreen mode"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50 transition-colors"
               >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
-                <span>Logout</span>
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm hover:brightness-110 whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">login</span>
-                <span>Sign In</span>
-              </Link>
-            )}
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                  {isFullscreen ? "fullscreen_exit" : "fullscreen"}
+                </span>
+              </button>
+            </div>
           </div>
         </header>
 

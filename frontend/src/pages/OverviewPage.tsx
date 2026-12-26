@@ -42,9 +42,12 @@ interface QuickRuleSummary {
 }
 
 interface ActivityEntry {
-  id: string;
-  title: string;
-  detail: string;
+  id: string | number;
+  title?: string;
+  detail?: string;
+  action?: string;
+  target?: string;
+  actor_name?: string;
   timestamp_utc: string;
 }
 
@@ -523,7 +526,9 @@ export const OverviewPage: React.FC = () => {
             ? "xl:col-span-7"
             : id === "ranking"
               ? "xl:col-span-5"
-              : "xl:col-span-4";
+              : id === "sustainability" || id === "quick_auto"
+                ? "xl:col-span-6"
+                : "xl:col-span-4";
 
     return (
       <div
@@ -742,12 +747,33 @@ export const OverviewPage: React.FC = () => {
               </h2>
               <Link to="/event-replay" className="text-label-sm text-cyan-accent hover:underline">Replay →</Link>
             </div>
-            {activityList.slice(0, 3).map((act) => (
-              <div key={act.id} className="p-2 rounded-lg bg-light-surface-container dark:bg-dark-surface-container text-xs">
-                <p className="font-title text-light-on-surface dark:text-dark-on-surface">{act.title}</p>
-                <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">{act.detail}</p>
-              </div>
-            ))}
+            {activityList.length > 0 ? (
+              activityList.slice(0, 3).map((act) => {
+                const titleText = act.title || act.target || (act.action ? act.action.replace(/_/g, " ") : "System Sync");
+                const detailText =
+                  act.detail ||
+                  [act.action?.replace(/_/g, " "), act.actor_name].filter(Boolean).join(" · ") ||
+                  "Telemetry event recorded";
+                return (
+                  <div
+                    key={act.id}
+                    className="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-title text-light-on-surface dark:text-dark-on-surface truncate">{titleText}</p>
+                      <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">{detailText}</p>
+                    </div>
+                    <span className="font-mono text-[10px] text-cyan-accent shrink-0">
+                      {new Date(act.timestamp_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">
+                No recent actions logged for this site yet.
+              </p>
+            )}
           </article>
         )}
 

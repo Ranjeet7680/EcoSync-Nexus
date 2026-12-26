@@ -582,12 +582,32 @@ function buildInitialStore(raw: RawDemoRoot): LocalStore {
     activityLog: [
       {
         id: 1,
-        site_id: "microgrid",
+        site_id: "all",
         actor_role: "system",
         actor_name: "EcoSync Telemetry Mesh",
         action: "HYDRATION_COMPLETE",
-        target: "90-Day Demo Store",
+        target: "90-Day Telemetry & 16 IoT Nodes Synced",
         details_json: { sites: 3, nodes_per_site: 16 },
+        timestamp_utc: raw.reference_time_utc,
+      },
+      {
+        id: 2,
+        site_id: "all",
+        actor_role: "ai",
+        actor_name: "Nexus AI Engine",
+        action: "PEAK_ARBITRAGE_READY",
+        target: "TOU Off-Peak EV Schedule Prepared (22:00–01:00)",
+        details_json: { window: "22:00-01:00" },
+        timestamp_utc: raw.reference_time_utc,
+      },
+      {
+        id: 3,
+        site_id: "all",
+        actor_role: "automation",
+        actor_name: "Rule Engine",
+        action: "SOLAR_SURPLUS_GUARD",
+        target: "Surplus PV Dispatch & BESS Reserve Guard Active",
+        details_json: { reserve_pct: 20 },
         timestamp_utc: raw.reference_time_utc,
       },
     ],
@@ -905,7 +925,18 @@ function buildTelemetrySeries(rawSite: RawDemoSite, rangeKey: string, tickOffset
       building_load_kw: Number(Math.max(0.2, base.load_kw + jitter * 0.7).toFixed(2)),
       grid_import_kw: Number(Math.max(0, base.grid_import_kw).toFixed(2)),
       grid_export_kw: Number(Math.max(0, base.grid_export_kw).toFixed(2)),
-      battery_soc_pct: Number(base.battery_soc_end_pct ?? 74),
+      battery_soc_pct:
+        typeof base.battery_soc_end_pct === "number" && Number.isFinite(base.battery_soc_end_pct)
+          ? base.battery_soc_end_pct
+          : Math.round(
+              Math.min(
+                96,
+                Math.max(
+                  24,
+                  58 + (base.solar_kw - base.load_kw) * 4.2 + Math.sin((hrNum / 24) * Math.PI * 2) * 9,
+                ),
+              ),
+            ),
       irradiance_wm2: base.solar_kw > 0 ? Math.round((base.solar_kw / Math.max(1, rawSite.pv_capacity_kw)) * 880) : 0,
       temp_c: Number((22 + Math.sin((hrNum / 24) * Math.PI) * 7).toFixed(1)),
       voltage_ln_v: Number((229.6 + Math.sin(i * 0.8) * 1.4).toFixed(1)),
@@ -1392,19 +1423,50 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
           wape_pct: 6.2,
         },
         feature_importance: [
-          { feature: "Lag-24h Load", weight: 0.34 },
-          { feature: "Hour of Day (sin/cos)", weight: 0.24 },
-          { feature: "Rolling 6h Mean", weight: 0.18 },
-          { feature: "Solar Irradiance", weight: 0.12 },
-          { feature: "Weekday / Weekend", weight: 0.08 },
-          { feature: "Tariff Tier", weight: 0.04 },
+          { feature: "Lag-24h Load", weight: 0.34, weight_pct: 34 },
+          { feature: "Hour of Day (sin/cos)", weight: 0.24, weight_pct: 24 },
+          { feature: "Rolling 6h Mean", weight: 0.18, weight_pct: 18 },
+          { feature: "Solar Irradiance", weight: 0.12, weight_pct: 12 },
+          { feature: "Weekday / Weekend", weight: 0.08, weight_pct: 8 },
+          { feature: "Tariff Tier", weight: 0.04, weight_pct: 4 },
         ],
         forecast,
       };
     }
 
     if (sub === "activity") {
-      return store.activityLog.filter((a) => a.site_id === sid || a.site_id === "all").slice(0, 12);
+      const items = store.activityLog.filter((a) => a.site_id === sid || a.site_id === "all").slice(0, 12);
+      const source =
+        items.length >= 2
+          ? items
+          : [
+              ...items,
+              {
+                id: 101,
+                site_id: sid,
+                actor_role: "ai",
+                actor_name: "Nexus AI Engine",
+                action: "PEAK_ARBITRAGE_READY",
+                target: "TOU Off-Peak EV Schedule Prepared (22:00–01:00)",
+                details_json: {},
+                timestamp_utc: raw.reference_time_utc,
+              },
+              {
+                id: 102,
+                site_id: sid,
+                actor_role: "automation",
+                actor_name: "Rule Engine",
+                action: "SOLAR_SURPLUS_GUARD",
+                target: "Surplus PV Dispatch & BESS Reserve Guard Active",
+                details_json: {},
+                timestamp_utc: raw.reference_time_utc,
+              },
+            ];
+      return source.slice(0, 12).map((a) => ({
+        ...a,
+        title: a.target || a.action.replace(/_/g, " "),
+        detail: `${a.action.replace(/_/g, " ")} · ${a.actor_name}`,
+      }));
     }
 
     if (sub === "devices/bulk" && method === "POST") {
