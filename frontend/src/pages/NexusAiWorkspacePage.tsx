@@ -16,10 +16,17 @@ import {
 } from "../components/nexus-ai/NexusAiWidgets";
 import {
   computeLocalSiteAnswer,
-  normalizeSpeechUnits,
   type ConversationContextMemory,
   type NexusAiStructuredResponse,
 } from "../components/nexus-ai/nexusAiEngine";
+import {
+  createSpeechRecognition,
+  playAgentSound,
+  speakTextCrossDevice,
+  stopAllSpeech,
+  unlockAudioAndSpeech,
+  type SpeechRecognitionLike,
+} from "../lib/voiceAudioEngine";
 
 interface ChatTurn {
   id: string;
@@ -164,12 +171,11 @@ export const NexusAiWorkspacePage: React.FC = () => {
   const [speechPaused, setSpeechPaused] = useState(false);
   const [voiceSubtitle, setVoiceSubtitle] = useState("");
 
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const rafAudioRef = useRef<number>(0);
-  const recognitionRef = useRef<{ stop: () => void; abort?: () => void } | null>(null);
+  const ampTimerRef = useRef<number | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const abortGenerationRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const speechSupported = useMemo(() => Boolean(createSpeechRecognition()), []);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -210,22 +216,17 @@ export const NexusAiWorkspacePage: React.FC = () => {
       // ignore
     }
     recognitionRef.current = null;
-    if (rafAudioRef.current) cancelAnimationFrame(rafAudioRef.current);
-    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
-    mediaStreamRef.current = null;
-    if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
-      audioCtxRef.current.close().catch(() => null);
+    if (ampTimerRef.current !== null) {
+      window.clearInterval(ampTimerRef.current);
+      ampTimerRef.current = null;
     }
-    audioCtxRef.current = null;
     setListening(false);
     setMicAmplitude(0);
     setOrbState("IDLE");
   };
 
   const stopSpeechOutput = () => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopAllSpeech();
     setSpeakingTurnId(null);
     setSpeechPaused(false);
     if (!listening) setOrbState("IDLE");
@@ -240,94 +241,81 @@ export const NexusAiWorkspacePage: React.FC = () => {
   }, []);
 
   const speakResponse = (text: string, turnId: string, langHint?: "en" | "hi") => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    unlockAudioAndSpeech();
+    const ok = speakTextCrossDevice(text, {
+      langHint,
+      preferredLocale: voiceLocale,
+      rate: speechRate,
+      volume: speakerEnabled ? speechVolume : 0,
+      onStart: () => {
+        setSpeakingTurnId(turnId);
+        setSpeechPaused(false);
+        setOrbState("SPEAKING");
+      },
+      onEnd: () => {
+        setSpeakingTurnId(null);
+        setSpeechPaused(false);
+        setOrbState("IDLE");
+      },
+      onError: () => {
+        setSpeakingTurnId(null);
+        setSpeechPaused(false);
+        setOrbState("IDLE");
+      },
+    });
+    if (!ok) {
       pushToast("Text-to-speech is not supported in this browser; text response remains active.", "info");
-      return;
     }
-    window.speechSynthesis.cancel();
-    const useHi = langHint === "hi" || /[\u0900-\u097F]/.test(text);
-    const cleaned = normalizeSpeechUnits(text, useHi ? "hi" : "en");
-    const utt = new SpeechSynthesisUtterance(cleaned);
-    utt.lang = useHi ? "hi-IN" : voiceLocale;
-    utt.rate = speechRate;
-    utt.volume = speechVolume;
-    utt.onstart = () => {
-      setSpeakingTurnId(turnId);
-      setSpeechPaused(false);
-      setOrbState("SPEAKING");
-    };
-    utt.onend = () => {
-      setSpeakingTurnId(null);
-      setSpeechPaused(false);
-      setOrbState("IDLE");
-    };
-    utt.onerror = () => {
-      setSpeakingTurnId(null);
-      setOrbState("IDLE");
-    };
-    window.speechSynthesis.speak(utt);
   };
 
-  const startVoiceCapture = async (autoSubmit = false) => {
+  const handleTestAgentSound = () => {
+    unlockAudioAndSpeech();
+    playAgentSound("confirm", speechVolume, speakerEnabled);
+    speakResponse(
+      language === "hi"
+        ? "नमस्ते, नेक्सस एआई वॉइस और साउंड तैयार है।"
+        : "Nexus AI voice and sound system is active and ready.",
+      "test-sound",
+      language,
+    );
+  };
+
+  const startVoiceCapture = (autoSubmit = false) => {
+    unlockAudioAndSpeech();
     if (listening) {
+      playAgentSound("listen_stop", speechVolume, speakerEnabled);
       stopVoiceCapture();
       return;
     }
-    try {
-      if (navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaStreamRef.current = stream;
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          audioCtxRef.current = ctx;
-          const src = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 64;
-          src.connect(analyser);
-          const buf = new Uint8Array(analyser.frequencyBinCount);
-          const sample = () => {
-            analyser.getByteFrequencyData(buf);
-            const avg = buf.reduce((a, b) => a + b, 0) / Math.max(1, buf.length);
-            setMicAmplitude(Math.min(1, avg / 90));
-            rafAudioRef.current = requestAnimationFrame(sample);
-          };
-          sample();
-        }
-      }
-    } catch {
+
+    stopSpeechOutput();
+    const rec = createSpeechRecognition();
+    if (!rec) {
+      playAgentSound("error", speechVolume, speakerEnabled);
+      pushToast("Voice recognition is unavailable in this browser. Type below or use Quick Voice prompts.", "info");
       setOrbState("ERROR");
-      pushToast("Microphone permission denied or unavailable. Type your question instead.", "error");
-      window.setTimeout(() => setOrbState("IDLE"), 1600);
+      window.setTimeout(() => setOrbState("IDLE"), 1200);
       return;
     }
 
-    const SR = (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition
-      || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-
-    if (!SR) {
-      pushToast("Speech recognition is unavailable in this browser; microphone visualizer active — type or cancel with Esc.", "info");
-      setListening(true);
-      setOrbState("LISTENING");
-      return;
-    }
-
-    const rec = new (SR as new () => {
-      lang: string;
-      interimResults: boolean;
-      continuous: boolean;
-      start: () => void;
-      stop: () => void;
-      onresult: (e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void;
-      onerror: () => void;
-      onend: () => void;
-    })();
+    // Start SpeechRecognition synchronously inside the tap handler (required for iOS Safari & Android Chrome)
     rec.lang = voiceLocale;
     rec.interimResults = true;
     rec.continuous = false;
     recognitionRef.current = rec;
     setListening(true);
+    setVoiceMuted(false);
     setOrbState("LISTENING");
+    playAgentSound("listen_start", speechVolume, speakerEnabled);
+
+    if (ampTimerRef.current !== null) window.clearInterval(ampTimerRef.current);
+    ampTimerRef.current = window.setInterval(() => {
+      setMicAmplitude(0.25 + Math.random() * 0.55);
+    }, 120);
+
+    rec.onspeechstart = () => {
+      setMicAmplitude(0.85);
+    };
 
     rec.onresult = (e) => {
       let transcriptText = "";
@@ -339,23 +327,42 @@ export const NexusAiWorkspacePage: React.FC = () => {
       if (transcriptText.trim()) {
         setInput(transcriptText);
         setVoiceSubtitle(transcriptText);
+        setMicAmplitude(0.92);
         if (isFinal && autoSubmit) {
           stopVoiceCapture();
           void handleSend(transcriptText);
         }
       }
     };
-    rec.onerror = () => {
-      setOrbState("ERROR");
+
+    rec.onerror = (ev) => {
+      const code = ev?.error || "error";
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        pushToast("Microphone permission denied. Please allow mic access in browser settings.", "error");
+      } else if (code === "no-speech") {
+        pushToast("No speech detected. Tap Mic and speak clearly.", "info");
+      } else if (code === "audio-capture") {
+        pushToast("No microphone found or another app is using the mic.", "error");
+      }
+      playAgentSound("error", speechVolume, speakerEnabled);
       stopVoiceCapture();
     };
+
     rec.onend = () => {
       stopVoiceCapture();
     };
-    rec.start();
+
+    try {
+      rec.start();
+    } catch {
+      playAgentSound("error", speechVolume, speakerEnabled);
+      stopVoiceCapture();
+      pushToast("Could not start microphone capture. Tap Mic again.", "info");
+    }
   };
 
   const handleSend = async (overrideText?: string) => {
+    unlockAudioAndSpeech();
     const qText = (overrideText ?? input).trim();
     if (!qText || processingLabel) return;
     if (!overrideText) setInput("");
@@ -442,6 +449,7 @@ export const NexusAiWorkspacePage: React.FC = () => {
       ),
     );
 
+    playAgentSound("reply_ready", speechVolume, speakerEnabled);
     if ((autoSpeak || voiceModeOpen) && speakerEnabled) {
       speakResponse(localStructured.answer, turnId, localStructured.detectedLang === "hi" ? "hi" : "en");
     }
@@ -481,6 +489,7 @@ export const NexusAiWorkspacePage: React.FC = () => {
         ),
       );
       setOrbState("SUCCESS");
+      playAgentSound("confirm", speechVolume, speakerEnabled);
       refreshAll();
       pushToast("Simulated action confirmed and logged!", "success");
       window.setTimeout(() => setOrbState("IDLE"), 1200);
@@ -573,7 +582,7 @@ export const NexusAiWorkspacePage: React.FC = () => {
   const isWelcomeMode = activeThread.turns.length === 0;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-3 min-h-[calc(100vh-8.5rem)] bg-[#050B14] rounded-xl border border-slate-800/80 overflow-hidden">
+    <div className="flex flex-col lg:flex-row gap-3 h-[calc(100dvh-11.5rem)] lg:h-[calc(100dvh-9rem)] min-h-[540px] bg-[#050B14] rounded-xl border border-slate-800/80 overflow-hidden">
       {/* LEFT PANEL: CONVERSATION HISTORY SIDEBAR */}
       <AnimatePresence initial={false}>
         {sidebarOpen && (
@@ -723,20 +732,43 @@ export const NexusAiWorkspacePage: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
             <button
               type="button"
-              onClick={() => setVoiceModeOpen(true)}
+              onClick={() => {
+                unlockAudioAndSpeech();
+                setVoiceModeOpen(true);
+                if (speechSupported) {
+                  startVoiceCapture(true);
+                }
+              }}
               className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#00D9FF]/20 to-[#9466FF]/20 border border-[#00D9FF]/50 text-[#00D9FF] font-label hover:brightness-110"
             >
               🎙 Start Voice Mode
             </button>
             <button
               type="button"
-              onClick={() => setAutoSpeak((v) => !v)}
-              className={`px-2.5 py-1 rounded-full border ${autoSpeak ? "border-emerald-green text-emerald-green" : "border-slate-700 text-[#94A8C0]"}`}
+              onClick={() => {
+                unlockAudioAndSpeech();
+                setAutoSpeak((v) => !v);
+              }}
+              className={`px-2.5 py-1 rounded-full border ${autoSpeak ? "border-emerald-green text-emerald-green bg-emerald-green/10" : "border-slate-700 text-[#94A8C0]"}`}
             >
               Auto-Read: {autoSpeak ? "On" : "Off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSpeakerEnabled((s) => !s)}
+              className={`px-2.5 py-1 rounded-full border ${speakerEnabled ? "border-cyan-accent/50 text-cyan-accent" : "border-slate-700 text-slate-400"}`}
+            >
+              {speakerEnabled ? "🔊 Sound On" : "🔇 Muted"}
+            </button>
+            <button
+              type="button"
+              onClick={handleTestAgentSound}
+              className="px-2.5 py-1 rounded-full border border-slate-700 text-[#94A8C0] hover:border-emerald-green hover:text-emerald-green"
+            >
+              Test Sound
             </button>
             <select
               aria-label="Assistant language mode"
@@ -762,10 +794,10 @@ export const NexusAiWorkspacePage: React.FC = () => {
         </div>
 
         {/* Center Scroll Canvas */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4">
           {isWelcomeMode ? (
-            <div className="my-auto flex flex-col items-center text-center gap-4 max-w-4xl mx-auto w-full">
-              <NexusAIOrb state={orbState} amplitude={micAmplitude} size={172} reducedMotion={reducedMotion} />
+            <div className="my-auto flex flex-col items-center text-center gap-3 max-w-4xl mx-auto w-full">
+              <NexusAIOrb state={orbState} amplitude={micAmplitude} size={136} reducedMotion={reducedMotion} />
 
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
                 <h2 className="font-headline text-2xl sm:text-4xl text-[#F5F8FF]">
@@ -1191,6 +1223,13 @@ export const NexusAiWorkspacePage: React.FC = () => {
                 <span className="font-mono text-cyan-accent">{Math.round(speechVolume * 100)}%</span>
               </div>
               <input type="range" min={0} max={1} step={0.1} value={speechVolume} onChange={(e) => setSpeechVolume(Number(e.target.value))} className="accent-[#00D9FF]" />
+              <button
+                type="button"
+                onClick={handleTestAgentSound}
+                className="mt-1 w-full py-1.5 rounded-full border border-cyan-accent/45 text-cyan-accent hover:bg-cyan-accent/15 font-label text-[11px] transition-colors"
+              >
+                🔊 Test Voice & Sound
+              </button>
             </div>
 
             <span className="font-mono text-[10px] uppercase text-emerald-green">Proactive Insights</span>
@@ -1230,6 +1269,7 @@ export const NexusAiWorkspacePage: React.FC = () => {
         subtitle={voiceSubtitle}
         muted={voiceMuted}
         speakerEnabled={speakerEnabled}
+        speechSupported={speechSupported}
         transcript={activeThread.turns.flatMap((t) => [
           { role: "user" as const, text: t.question },
           ...(t.response ? [{ role: "ai" as const, text: t.response.answer }] : []),
@@ -1240,15 +1280,17 @@ export const NexusAiWorkspacePage: React.FC = () => {
           setVoiceLocale(next === "hi" ? "hi-IN" : "en-IN");
         }}
         onToggleMute={() => {
-          if (voiceMuted) {
-            setVoiceMuted(false);
-            void startVoiceCapture(true);
-          } else {
+          if (listening) {
             setVoiceMuted(true);
             stopVoiceCapture();
+          } else {
+            setVoiceMuted(false);
+            startVoiceCapture(true);
           }
         }}
         onToggleSpeaker={() => setSpeakerEnabled((s) => !s)}
+        onTestSound={handleTestAgentSound}
+        onQuickAsk={(q) => void handleSend(q)}
         onInterrupt={stopSpeechOutput}
         onClose={() => {
           setVoiceModeOpen(false);

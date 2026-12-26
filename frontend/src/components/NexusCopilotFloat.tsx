@@ -4,6 +4,13 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEcoSync } from "../context/EcoSyncContext";
 import { apiFetch } from "../lib/api";
+import {
+  createSpeechRecognition,
+  playAgentSound,
+  speakTextCrossDevice,
+  stopAllSpeech,
+  unlockAudioAndSpeech,
+} from "../lib/voiceAudioEngine";
 
 interface CopilotReply {
   answer: string;
@@ -23,6 +30,8 @@ export const NexusCopilotFloat: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [listening, setListening] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [history, setHistory] = useState<{ q: string; res: CopilotReply }[]>([]);
   const [confirmed, setConfirmed] = useState<Record<number, "approved" | "dismissed">>({});
   const navigate = useNavigate();
@@ -30,6 +39,7 @@ export const NexusCopilotFloat: React.FC = () => {
 
   const askMut = useMutation({
     mutationFn: async (qText: string) => {
+      unlockAudioAndSpeech();
       if (qText.toLowerCase().includes("outage") || qText.toLowerCase().includes("blackout")) {
         return {
           answer: `Opening Power Outage Simulator for ${activeSite?.name || activeSiteId}. Grid disconnection and battery backup duration estimates are isolated from physical devices.`,
@@ -50,34 +60,52 @@ export const NexusCopilotFloat: React.FC = () => {
       });
     },
     onSuccess: (res, qText) => {
-      setHistory((prev) => [...prev, { q: qText, res }]);
+      setHistory((prev) => {
+        const nextIdx = prev.length;
+        playAgentSound("reply_ready", 0.85, speakerOn);
+        if (speakerOn) {
+          speakTextCrossDevice(res.answer, {
+            langHint: language,
+            preferredLocale: language === "hi" ? "hi-IN" : "en-IN",
+            onStart: () => setSpeakingIdx(nextIdx),
+            onEnd: () => setSpeakingIdx(null),
+            onError: () => setSpeakingIdx(null),
+          });
+        }
+        return [...prev, { q: qText, res }];
+      });
       setInput("");
     },
   });
 
   const handleVoice = () => {
-    const SR = (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition
-      || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-    if (!SR) {
+    unlockAudioAndSpeech();
+    const rec = createSpeechRecognition();
+    if (!rec) {
+      playAgentSound("error", 0.85, speakerOn);
       pushToast("Voice recognition is not supported in this browser.", "info");
       return;
     }
-    const rec = new (SR as new () => {
-      lang: string;
-      start: () => void;
-      onresult: (e: { results: { [k: number]: { [k: number]: { transcript: string } } } }) => void;
-      onerror: () => void;
-      onend: () => void;
-    })();
+    stopAllSpeech();
     rec.lang = language === "hi" ? "hi-IN" : "en-IN";
+    rec.interimResults = false;
+    rec.continuous = false;
     setListening(true);
+    playAgentSound("listen_start", 0.85, speakerOn);
     rec.onresult = (e) => {
       const text = e.results[0]?.[0]?.transcript || "";
       if (text) askMut.mutate(text);
     };
-    rec.onerror = () => setListening(false);
+    rec.onerror = () => {
+      playAgentSound("error", 0.85, speakerOn);
+      setListening(false);
+    };
     rec.onend = () => setListening(false);
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+    }
   };
 
   const applyProposal = async (idx: number, prop: NonNullable<CopilotReply["proposal"]>) => {
@@ -140,6 +168,18 @@ export const NexusCopilotFloat: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={() => {
+                    unlockAudioAndSpeech();
+                    if (speakerOn) stopAllSpeech();
+                    setSpeakerOn((v) => !v);
+                  }}
+                  aria-label="Toggle agent voice sound"
+                  className={`px-2 py-1 rounded-full border font-mono text-[11px] ${speakerOn ? "border-cyan-accent/50 text-cyan-accent" : "border-light-outline-variant dark:border-dark-outline-variant opacity-60"}`}
+                >
+                  {speakerOn ? "🔊" : "🔇"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => void setLanguage(language === "en" ? "hi" : "en")}
                   className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]"
                 >
@@ -179,6 +219,26 @@ export const NexusCopilotFloat: React.FC = () => {
                   </div>
                   <div className="self-start w-full rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
                     <p className="text-body-sm leading-relaxed">{item.res.answer}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAudioAndSpeech();
+                        if (speakingIdx === idx) {
+                          stopAllSpeech();
+                          setSpeakingIdx(null);
+                        } else {
+                          speakTextCrossDevice(item.res.answer, {
+                            langHint: language,
+                            onStart: () => setSpeakingIdx(idx),
+                            onEnd: () => setSpeakingIdx(null),
+                            onError: () => setSpeakingIdx(null),
+                          });
+                        }
+                      }}
+                      className="self-start text-[11px] font-mono text-cyan-accent hover:underline"
+                    >
+                      {speakingIdx === idx ? "⏹ Stop Voice" : "🔊 Listen"}
+                    </button>
                     {item.res.proposal && (
                       <div className="p-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-cyan-accent/35 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2">

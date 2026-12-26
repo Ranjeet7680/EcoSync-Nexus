@@ -186,10 +186,13 @@ export const VoiceModeOverlay: React.FC<{
   subtitle: string;
   muted: boolean;
   speakerEnabled: boolean;
+  speechSupported: boolean;
   transcript: { role: "user" | "ai"; text: string }[];
   onToggleLanguage: () => void;
   onToggleMute: () => void;
   onToggleSpeaker: () => void;
+  onTestSound: () => void;
+  onQuickAsk: (q: string) => void;
   onInterrupt: () => void;
   onClose: () => void;
 }> = ({
@@ -201,21 +204,25 @@ export const VoiceModeOverlay: React.FC<{
   subtitle,
   muted,
   speakerEnabled,
+  speechSupported,
   transcript,
   onToggleLanguage,
   onToggleMute,
   onToggleSpeaker,
+  onTestSound,
+  onQuickAsk,
   onInterrupt,
   onClose,
 }) => {
   const [showTranscript, setShowTranscript] = useState(false);
   if (!open) return null;
 
+  const isListening = orbState === "LISTENING";
   const statusText =
-    orbState === "LISTENING"
+    isListening
       ? language === "hi"
-        ? "सुन रहा हूँ..."
-        : "Listening..."
+        ? "सुन रहा हूँ... बोलें"
+        : "Listening... Speak Now"
       : orbState === "PROCESSING" || orbState === "GENERATING"
         ? language === "hi"
           ? "विश्लेषण कर रहा हूँ..."
@@ -224,41 +231,99 @@ export const VoiceModeOverlay: React.FC<{
           ? language === "hi"
             ? "बोल रहा हूँ..."
             : "Speaking..."
-          : "Standby · Tap Mute/Mic to Speak";
+          : speechSupported
+            ? "Tap Mic below to speak"
+            : "Voice capture unavailable here — tap a prompt below";
+
+  const quickVoicePrompts =
+    language === "hi"
+      ? [
+          { label: "मेरा बिजली बिल", query: "Mera electricity bill kitna aayega?" },
+          { label: "सोलर जनरेशन", query: "Check solar generation" },
+          { label: "सबसे ज्यादा लोड", query: "Find energy-wasting devices" },
+          { label: "EV चार्जिंग प्लान", query: "Schedule EV charging at midnight" },
+        ]
+      : [
+          { label: "Analyze Bill", query: "Analyze my electricity bill" },
+          { label: "Solar Status", query: "Check solar generation" },
+          { label: "Top Loads", query: "Find energy-wasting devices" },
+          { label: "EV Schedule", query: "Schedule EV charging at midnight" },
+        ];
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-[#050B14]/96 backdrop-blur-xl flex flex-col justify-between p-6 text-[#F5F8FF]"
+      className="fixed inset-0 z-50 bg-[#050B14]/96 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 pb-safe text-[#F5F8FF] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Nexus AI Live Voice Mode"
     >
-      <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-mono text-xs text-emerald-green uppercase">Nexus AI Live Voice</span>
           <p className="text-xs text-[#94A8C0]">
-            Current Site: <strong className="text-[#F5F8FF]">{siteName}</strong> · Language: {language === "hi" ? "हिन्दी (Hindi)" : "English (India)"}
+            Site: <strong className="text-[#F5F8FF]">{siteName}</strong> · {language === "hi" ? "हिन्दी (Hindi)" : "English (India)"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 rounded-full bg-rose-alert/20 text-rose-alert border border-rose-alert/40 text-xs font-label"
-        >
-          End Conversation
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onTestSound}
+            className="px-3 py-1.5 rounded-full bg-[#132137] border border-cyan-accent/40 text-cyan-accent text-xs font-label"
+          >
+            🔊 Test Audio
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-1.5 rounded-full bg-rose-alert/20 text-rose-alert border border-rose-alert/40 text-xs font-label"
+          >
+            End
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-col items-center justify-center gap-5 my-auto max-w-2xl mx-auto text-center">
-        <NexusAIOrb state={orbState} amplitude={amplitude} size={240} />
+      <div className="flex flex-col items-center justify-center gap-4 my-auto max-w-2xl mx-auto text-center py-4">
+        <NexusAIOrb state={orbState} amplitude={amplitude} size={200} />
         <p className="font-mono text-sm text-cyan-accent">{statusText}</p>
-        <p className="font-headline text-lg sm:text-xl text-[#F5F8FF] min-h-[3.5rem]">{subtitle || "Ask anything about solar, electricity bills, battery backup, or EV scheduling."}</p>
+        <p className="font-headline text-base sm:text-xl text-[#F5F8FF] min-h-[3rem] px-2">
+          {subtitle || "Ask anything about solar, electricity bills, battery backup, or EV scheduling."}
+        </p>
+
+        {/* Primary Tap-to-Speak / Stop Button */}
+        <button
+          type="button"
+          onClick={onToggleMute}
+          className={`inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full font-label text-sm font-semibold transition-all shadow-lg ${
+            isListening
+              ? "bg-rose-alert text-white shadow-[0_0_24px_rgba(255,82,99,0.4)] animate-pulse"
+              : "bg-gradient-to-r from-[#10D99A] to-[#00D9FF] text-[#050B14]"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            {isListening ? "mic_off" : "mic"}
+          </span>
+          <span>{isListening ? "Stop Listening" : muted ? "Tap to Speak" : "Tap Mic to Speak"}</span>
+        </button>
+
+        {/* One-Tap Voice Query Chips (Works on All Browsers & Mobile) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {quickVoicePrompts.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => onQuickAsk(item.query)}
+              className="px-3 py-1.5 rounded-full bg-[#132137] border border-slate-700 hover:border-emerald-green text-xs text-slate-200"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
         {showTranscript && (
-          <div className="w-full max-h-44 overflow-y-auto rounded-xl bg-[#0D1728] border border-slate-700 p-3 text-left flex flex-col gap-1.5 text-xs">
+          <div className="w-full max-h-40 overflow-y-auto rounded-xl bg-[#0D1728] border border-slate-700 p-3 text-left flex flex-col gap-1.5 text-xs">
             {transcript.length === 0 ? (
               <span className="text-slate-400">No transcript entries yet.</span>
             ) : (
@@ -272,33 +337,26 @@ export const VoiceModeOverlay: React.FC<{
         )}
       </div>
 
-      <div className="max-w-3xl w-full mx-auto flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={onToggleMute}
-          className={`px-4 py-2.5 rounded-full border text-xs font-label ${muted ? "bg-rose-alert/20 border-rose-alert text-rose-alert" : "bg-[#132137] border-emerald-green/50 text-emerald-green"}`}
-        >
-          {muted ? "Unmute Mic" : "Mic Active"}
-        </button>
+      <div className="max-w-3xl w-full mx-auto flex flex-wrap items-center justify-center gap-2 pb-2">
         <button
           type="button"
           onClick={onInterrupt}
-          className="px-4 py-2.5 rounded-full bg-[#132137] border border-slate-700 text-xs"
+          className="px-3.5 py-2 min-h-[40px] rounded-full bg-[#132137] border border-slate-700 text-xs"
         >
-          Interrupt
+          Stop Speech
         </button>
         <button
           type="button"
           onClick={onToggleSpeaker}
-          className={`px-4 py-2.5 rounded-full border text-xs ${speakerEnabled ? "border-cyan-accent text-cyan-accent" : "border-slate-700 text-slate-400"}`}
+          className={`px-3.5 py-2 min-h-[40px] rounded-full border text-xs ${speakerEnabled ? "border-cyan-accent text-cyan-accent bg-cyan-accent/10" : "border-slate-700 text-slate-400"}`}
         >
-          {speakerEnabled ? "Speaker On" : "Speaker Off"}
+          {speakerEnabled ? "🔊 Sound On" : "🔇 Sound Off"}
         </button>
-        <button type="button" onClick={onToggleLanguage} className="px-4 py-2.5 rounded-full bg-[#132137] border border-slate-700 text-xs">
-          Switch Lang ({language.toUpperCase()})
+        <button type="button" onClick={onToggleLanguage} className="px-3.5 py-2 min-h-[40px] rounded-full bg-[#132137] border border-slate-700 text-xs">
+          Lang: {language.toUpperCase()}
         </button>
-        <button type="button" onClick={() => setShowTranscript((v) => !v)} className="px-4 py-2.5 rounded-full bg-[#132137] border border-slate-700 text-xs">
-          {showTranscript ? "Hide Transcript" : "View Transcript"}
+        <button type="button" onClick={() => setShowTranscript((v) => !v)} className="px-3.5 py-2 min-h-[40px] rounded-full bg-[#132137] border border-slate-700 text-xs">
+          {showTranscript ? "Hide Log" : "Transcript"}
         </button>
       </div>
     </motion.div>

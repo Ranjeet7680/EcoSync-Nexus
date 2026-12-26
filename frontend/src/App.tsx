@@ -7,13 +7,47 @@ import { EcoSyncProvider } from "./context/EcoSyncContext";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { WelcomeLandingPage } from "./pages/WelcomeLandingPage";
 
+const CHUNK_RELOAD_KEY = "ecosync-chunk-reload-v1";
+
+function isDynamicImportError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("Failed to fetch dynamically imported module") ||
+    msg.includes("Importing a module script failed") ||
+    msg.includes("ChunkLoadError") ||
+    msg.includes("Loading chunk")
+  );
+}
+
 const lazyPage = <T extends Record<string, unknown>, K extends keyof T>(
   loader: () => Promise<T>,
   exportName: K,
 ) =>
   lazy(async () => {
-    const mod = await loader();
-    return { default: mod[exportName] as React.ComponentType<object> };
+    try {
+      const mod = await loader();
+      try {
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      return { default: mod[exportName] as React.ComponentType<object> };
+    } catch (err) {
+      if (isDynamicImportError(err) && typeof window !== "undefined") {
+        let alreadyReloaded = false;
+        try {
+          alreadyReloaded = sessionStorage.getItem(CHUNK_RELOAD_KEY) === "1";
+          if (!alreadyReloaded) sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+        } catch {
+          // ignore
+        }
+        if (!alreadyReloaded) {
+          window.location.reload();
+          return new Promise<{ default: React.ComponentType<object> }>(() => {});
+        }
+      }
+      throw err;
+    }
   });
 
 const LayoutShell = lazyPage(() => import("./components/LayoutShell"), "LayoutShell");
