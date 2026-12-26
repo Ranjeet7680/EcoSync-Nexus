@@ -3,196 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEcoSync } from "../context/EcoSyncContext";
 import { apiFetch } from "../lib/api";
 
-interface AiReply {
-  site_id: string;
-  language: "en" | "hi";
-  engine_mode: string;
-  answer: string;
-  proposal: {
-    title: string;
-    category: string;
-    schedule_summary: string;
-    cost_assumptions: string;
-    affected_device_names: string[];
-    estimated_savings: number;
-    currency: string;
-    action_payload: Record<string, unknown>;
-  } | null;
-}
-
-export const NexusAiPage: React.FC = () => {
-  const { activeSiteId, language, setLanguage, pushToast, refreshAll } = useEcoSync();
-  const [question, setQuestion] = useState("");
-  const [history, setHistory] = useState<{ q: string; res: AiReply }[]>([]);
-  const [decisionStatus, setDecisionStatus] = useState<Record<number, "approved" | "dismissed">>({});
-
-  const askMut = useMutation({
-    mutationFn: (qText: string) =>
-      apiFetch<AiReply>("/api/nexus-ai/query", {
-        method: "POST",
-        body: JSON.stringify({ site_id: activeSiteId, question: qText, language }),
-      }),
-    onSuccess: (res, qText) => {
-      setHistory((prev) => [...prev, { q: qText, res }]);
-      setQuestion("");
-    },
-  });
-
-  const approveMut = useMutation({
-    mutationFn: ({ idx, prop }: { idx: number; prop: NonNullable<AiReply["proposal"]> }) =>
-      apiFetch("/api/nexus-ai/approve", {
-        method: "POST",
-        body: JSON.stringify({ site_id: activeSiteId, title: prop.title, action_payload: prop.action_payload }),
-      }).then(() => idx),
-    onSuccess: (idx) => {
-      setDecisionStatus((prev) => ({ ...prev, [idx]: "approved" }));
-      refreshAll();
-      pushToast("Proposal approved and recorded in activity log", "success");
-    },
-  });
-
-  const dismissMut = useMutation({
-    mutationFn: ({ idx, prop }: { idx: number; prop: NonNullable<AiReply["proposal"]> }) =>
-      apiFetch("/api/nexus-ai/dismiss", {
-        method: "POST",
-        body: JSON.stringify({ site_id: activeSiteId, title: prop.title, action_payload: prop.action_payload }),
-      }).then(() => idx),
-    onSuccess: (idx) => {
-      setDecisionStatus((prev) => ({ ...prev, [idx]: "dismissed" }));
-      pushToast("Proposal dismissed — no site state changed", "info");
-    },
-  });
-
-  const quickPrompts =
-    language === "hi"
-      ? [
-          "सबसे सस्ता EV चार्जिंग समय क्या है?",
-          "इस समय सबसे ज्यादा बिजली कौन सा उपकरण खर्च कर रहा है?",
-          "अनुमानित मासिक बिल क्या है?",
-          "क्या सोलर अधिशेष से पंप चला सकते हैं?",
-        ]
-      : [
-          "What is the cheapest feasible EV charging time?",
-          "Which device has the highest consumption right now?",
-          "What is my projected monthly bill?",
-          "How much available solar surplus do we have for the water pump?",
-        ];
-
-  return (
-    <div className="flex flex-col gap-4 max-w-4xl mx-auto w-full">
-      <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-headline text-headline-sm">Nexus AI Site-Aware Assistant</h2>
-          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Mode: Local Rules-Based Engine (Zero API Key) · Bilingual English / हिन्दी
-          </p>
-        </div>
-        <div className="flex gap-1 p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container">
-          <button
-            type="button"
-            onClick={() => setLanguage("en")}
-            className={`px-3 py-1 rounded-full text-label-sm ${language === "en" ? "bg-emerald-green text-on-emerald-green" : ""}`}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            onClick={() => setLanguage("hi")}
-            className={`px-3 py-1 rounded-full text-label-sm ${language === "hi" ? "bg-emerald-green text-on-emerald-green" : ""}`}
-          >
-            हिन्दी (Hindi)
-          </button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {quickPrompts.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => askMut.mutate(p)}
-            className="px-3.5 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm hover:border-emerald-green/60"
-          >
-            {p}
-          </button>
-        ))}
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (question.trim()) askMut.mutate(question.trim());
-        }}
-        className="flex gap-2"
-      >
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder={language === "hi" ? "साइट ऊर्जा के बारे में पूछें..." : "Ask Nexus AI about live load, top device, bill, solar, or EV charging..."}
-          className="flex-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-4 py-2.5 text-body-md"
-        />
-        <button
-          type="submit"
-          disabled={askMut.isPending}
-          className="px-5 py-2.5 min-h-[44px] rounded-full bg-emerald-green text-on-emerald-green font-label text-label-md"
-        >
-          Ask
-        </button>
-      </form>
-
-      <div className="flex flex-col gap-3">
-        {history.map((item, idx) => (
-          <div key={idx} className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-3">
-            <p className="font-title text-title-md text-cyan-accent">Q: {item.q}</p>
-            <p className="font-body text-body-md">{item.res.answer}</p>
-            <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Engine: {item.res.engine_mode}
-            </span>
-
-            {item.res.proposal && (
-              <div className="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-emerald-green/30 flex flex-col gap-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h3 className="font-title text-title-md">{item.res.proposal.title}</h3>
-                  <span className="font-mono text-mono-sm text-emerald-green">
-                    Save {item.res.proposal.currency}
-                    {item.res.proposal.estimated_savings.toFixed(2)}
-                  </span>
-                </div>
-                <p className="text-body-sm">Schedule: {item.res.proposal.schedule_summary}</p>
-                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Assumptions: {item.res.proposal.cost_assumptions} · Affected: {item.res.proposal.affected_device_names.join(", ")}
-                </p>
-
-                {decisionStatus[idx] ? (
-                  <span className={`text-label-sm font-label ${decisionStatus[idx] === "approved" ? "text-emerald-green" : "text-light-on-surface-variant"}`}>
-                    Status: {decisionStatus[idx].toUpperCase()}
-                  </span>
-                ) : (
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => approveMut.mutate({ idx, prop: item.res.proposal! })}
-                      className="px-4 py-1.5 rounded-full bg-emerald-green text-on-emerald-green text-label-sm"
-                    >
-                      Approve & Apply
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => dismissMut.mutate({ idx, prop: item.res.proposal! })}
-                      className="px-4 py-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-label-sm"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+export { NexusAiWorkspacePage as NexusAiPage } from "./NexusAiWorkspacePage";
 
 export const OptimizationPage: React.FC = () => {
   const { activeSiteId, pushToast, refreshAll } = useEcoSync();
@@ -352,20 +163,34 @@ export const GoalsPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {(goalsQuery.data || []).map((g) => (
-          <div key={g.id} className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-2">
-            <div className="flex justify-between items-center">
-              <h3 className="font-title text-title-lg">{g.name}</h3>
-              <span className="font-mono text-mono-md text-emerald-green">{g.progress_pct}%</span>
+        {(goalsQuery.data || []).map((g) => {
+          const pct = Math.min(100, Math.round(g.progress_pct));
+          const ringOffset = Math.round(150 * (1 - pct / 100));
+          const badge = pct >= 90 ? "Eco Champion Badge" : pct >= 60 ? "Milestone Track" : "In Progress";
+          return (
+            <div key={g.id} className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex items-center justify-between gap-4">
+              <div className="flex-1 flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-title text-title-lg">{g.name}</h3>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-green/15 text-emerald-green text-[10px] font-label">{badge}</span>
+                </div>
+                <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Measured: {g.current_value} {g.unit} / Target: {g.target_value} {g.unit}
+                </p>
+                <div className="w-full h-2.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                  <div className="h-full bg-emerald-green" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+              <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="5" fill="none" className="text-slate-800" />
+                  <circle cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray={150} strokeDashoffset={ringOffset} fill="none" className="text-emerald-green" />
+                </svg>
+                <span className="font-mono text-xs text-emerald-green absolute">{pct}%</span>
+              </div>
             </div>
-            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Measured: {g.current_value} {g.unit} / Target: {g.target_value} {g.unit}
-            </p>
-            <div className="w-full h-2.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-              <div className="h-full bg-emerald-green" style={{ width: `${Math.min(100, g.progress_pct)}%` }} />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -398,7 +223,53 @@ export const ReportsPage: React.FC = () => {
 
   const s = previewQuery.data?.summary;
 
-  const handleDownload = async (fmt: "csv" | "xlsx" | "pdf") => {
+  const handleDownload = async (fmt: "csv" | "xlsx" | "pdf" | "json" | "png") => {
+    if (fmt === "json") {
+      const payload = {
+        brand: "EcoSync Nexus v5.0 — Nexora Team",
+        generated_utc: new Date().toISOString(),
+        timezone: "Asia/Kolkata",
+        site_id: activeSiteId,
+        range: { startDate, endDate },
+        report: previewQuery.data,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ecosync-backup-${activeSiteId}-${startDate}.json`;
+      a.click();
+      return;
+    }
+    if (fmt === "png") {
+      const c = document.createElement("canvas");
+      c.width = 960;
+      c.height = 420;
+      const ctx = c.getContext("2d");
+      if (ctx && s) {
+        ctx.fillStyle = "#050B14";
+        ctx.fillRect(0, 0, 960, 420);
+        ctx.fillStyle = "#10D99A";
+        ctx.font = "bold 26px sans-serif";
+        ctx.fillText(`EcoSync Nexus Report · ${s.site_name}`, 36, 52);
+        ctx.fillStyle = "#94A8C0";
+        ctx.font = "16px monospace";
+        ctx.fillText(`Period (IST/UTC): ${startDate} -> ${endDate} · Generated: ${new Date().toISOString()}`, 36, 86);
+        ctx.fillStyle = "#F4F8FF";
+        ctx.font = "20px monospace";
+        ctx.fillText(`Solar: ${s.total_solar_kwh} kWh   |   Load: ${s.total_load_kwh} kWh`, 36, 150);
+        ctx.fillText(`Grid Imp/Exp: ${s.total_import_kwh} / ${s.total_export_kwh} kWh`, 36, 196);
+        ctx.fillText(`Net Amount: ${s.currency_symbol}${s.net_amount}   |   CO2e Saved: ${s.carbon_saved_kg} kg`, 36, 242);
+        ctx.fillStyle = "#00D9FF";
+        ctx.font = "15px sans-serif";
+        ctx.fillText("Developed by Nexora Team · Team Leader — Ranjeet Kumar", 36, 376);
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = `ecosync-summary-${activeSiteId}-${startDate}.png`;
+        a.click();
+      }
+      return;
+    }
+
     const exportUrl = `/api/sites/${activeSiteId}/reports/export?format=${fmt}&start_date=${startDate}&end_date=${endDate}`;
     try {
       const res = await fetch(exportUrl);
@@ -481,6 +352,12 @@ export const ReportsPage: React.FC = () => {
           </button>
           <button type="button" onClick={() => void handleDownload("pdf")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm hover:opacity-90">
             Download PDF
+          </button>
+          <button type="button" onClick={() => void handleDownload("png")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-cyan-accent/40 text-cyan-accent font-label text-label-sm">
+            Summary PNG
+          </button>
+          <button type="button" onClick={() => void handleDownload("json")} className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-purple-accent/40 text-purple-accent font-label text-label-sm">
+            JSON Backup
           </button>
         </div>
       </div>

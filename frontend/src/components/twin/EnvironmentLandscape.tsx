@@ -3,8 +3,13 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { getTwinTextures } from "./twinTextures";
 
+export type TimeOfDayMode = "night" | "day" | "sunrise" | "sunset";
+export type WeatherCondition = "clear" | "cloudy" | "rain";
+
 interface EnvironmentLandscapeProps {
   nightMode: boolean;
+  timeOfDay?: TimeOfDayMode;
+  weather?: WeatherCondition;
   reducedMotion?: boolean;
   siteId?: string;
 }
@@ -70,11 +75,51 @@ const Streetlight: React.FC<{ position: [number, number, number]; nightMode: boo
   </group>
 );
 
+const RainEffect: React.FC<{ active: boolean; reducedMotion: boolean }> = ({ active, reducedMotion }) => {
+  const rainRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const drops = useMemo(
+    () =>
+      Array.from({ length: 140 }, (_, i) => ({
+        x: ((i * 37) % 18) - 9,
+        y: (i * 1.3) % 11,
+        z: ((i * 53) % 14) - 7,
+        speed: 8.5 + (i % 5) * 1.1,
+      })),
+    [],
+  );
+
+  useFrame((_, delta) => {
+    if (!active || !rainRef.current) return;
+    const dt = reducedMotion ? 0 : delta;
+    drops.forEach((d, idx) => {
+      d.y -= d.speed * dt;
+      if (d.y < 0.1) d.y = 11;
+      dummy.position.set(d.x, d.y, d.z);
+      dummy.rotation.set(0, 0, 0.08);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      rainRef.current!.setMatrixAt(idx, dummy.matrix);
+    });
+    rainRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  if (!active) return null;
+  return (
+    <instancedMesh ref={rainRef} args={[undefined, undefined, drops.length]}>
+      <cylinderGeometry args={[0.012, 0.012, 0.42, 4]} />
+      <meshBasicMaterial color="#7DD3FC" transparent opacity={0.58} />
+    </instancedMesh>
+  );
+};
+
 const BackgroundAtmosphereAndSkyline: React.FC<{
   nightMode: boolean;
+  timeOfDay: TimeOfDayMode;
+  weather: WeatherCondition;
   reducedMotion: boolean;
   isCommercial: boolean;
-}> = ({ nightMode, reducedMotion, isCommercial }) => {
+}> = ({ nightMode, timeOfDay, weather, reducedMotion, isCommercial }) => {
   const cloudsRef = useRef<THREE.Group>(null);
   const starsRef = useRef<THREE.Points>(null);
 
@@ -119,8 +164,17 @@ const BackgroundAtmosphereAndSkyline: React.FC<{
     }
   });
 
-  const buildingBaseColor = nightMode ? "#0B1528" : "#94A3B8";
-  const groundExtendColor = nightMode ? "#07101F" : "#A9BDD1";
+  const buildingBaseColor = nightMode ? "#0B1528" : timeOfDay === "sunset" || timeOfDay === "sunrise" ? "#475569" : "#94A3B8";
+  const groundExtendColor = nightMode ? "#07101F" : timeOfDay === "sunset" ? "#3B2F4A" : timeOfDay === "sunrise" ? "#4A5A78" : "#A9BDD1";
+  const sunPosition: [number, number, number] =
+    timeOfDay === "night"
+      ? [-18, 17, -26]
+      : timeOfDay === "sunrise"
+        ? [-24, 5.5, -24]
+        : timeOfDay === "sunset"
+          ? [24, 5.2, -24]
+          : [18, 19, -24];
+  const sunColor = timeOfDay === "night" ? "#E2E8F0" : timeOfDay === "sunrise" ? "#FDBA74" : timeOfDay === "sunset" ? "#FB7185" : "#FDE047";
 
   return (
     <group>
@@ -187,10 +241,10 @@ const BackgroundAtmosphereAndSkyline: React.FC<{
       <NeemTree position={[11.4, -0.4, -3.8]} scale={1.22} />
       <NeemTree position={[11.8, -0.4, 2.1]} scale={1.1} />
 
-      {/* Celestial Body: Glowing Moon (Night) or Warm Sun (Day) */}
-      <mesh position={nightMode ? [-18, 17, -26] : [18, 19, -24]}>
-        <sphereGeometry args={[nightMode ? 1.45 : 1.8, 24, 24]} />
-        <meshBasicMaterial color={nightMode ? "#E2E8F0" : "#FDE047"} />
+      {/* Celestial Body: Glowing Moon (Night), Warm Sun (Day), or Amber Horizon Disk (Sunrise/Sunset) */}
+      <mesh position={sunPosition}>
+        <sphereGeometry args={[nightMode ? 1.45 : 1.9, 24, 24]} />
+        <meshBasicMaterial color={sunColor} />
       </mesh>
 
       {/* Twinkling Starfield in Night Mode */}
@@ -206,37 +260,49 @@ const BackgroundAtmosphereAndSkyline: React.FC<{
         </points>
       )}
 
-      {/* Drifting Low-Poly Clouds in Day Mode */}
-      {!nightMode && (
+      {/* Drifting Clouds (Always visible during Cloudy/Rain or Daylight) */}
+      {(!nightMode || weather !== "clear") && (
         <group ref={cloudsRef}>
-          {[
-            [-12, 13.5, -18, 1.1],
-            [6, 15.2, -21, 1.4],
-            [17, 12.8, -15, 0.95],
-          ].map(([cx, cy, cz, cs], i) => (
+          {(weather === "cloudy" || weather === "rain"
+            ? [
+                [-12, 11.5, -15, 1.35],
+                [-2, 12.2, -16, 1.65],
+                [6, 11.8, -14, 1.45],
+                [14, 11.2, -12, 1.2],
+              ]
+            : [
+                [-12, 13.5, -18, 1.1],
+                [6, 15.2, -21, 1.4],
+                [17, 12.8, -15, 0.95],
+              ]
+          ).map(([cx, cy, cz, cs], i) => (
             <group key={i} position={[cx, cy, cz]} scale={[cs, cs * 0.6, cs]}>
               <mesh position={[0, 0, 0]}>
                 <icosahedronGeometry args={[1.4, 1]} />
-                <meshStandardMaterial color="#F8FAFC" roughness={0.95} />
+                <meshStandardMaterial color={weather === "rain" ? "#64748B" : "#F8FAFC"} roughness={0.95} />
               </mesh>
               <mesh position={[1.2, -0.15, 0.2]}>
                 <icosahedronGeometry args={[1.05, 1]} />
-                <meshStandardMaterial color="#F1F5F9" roughness={0.95} />
+                <meshStandardMaterial color={weather === "rain" ? "#475569" : "#F1F5F9"} roughness={0.95} />
               </mesh>
               <mesh position={[-1.1, -0.2, -0.1]}>
                 <icosahedronGeometry args={[1.0, 1]} />
-                <meshStandardMaterial color="#F1F5F9" roughness={0.95} />
+                <meshStandardMaterial color={weather === "rain" ? "#475569" : "#F1F5F9"} roughness={0.95} />
               </mesh>
             </group>
           ))}
         </group>
       )}
+
+      <RainEffect active={weather === "rain"} reducedMotion={reducedMotion} />
     </group>
   );
 };
 
 export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
   nightMode,
+  timeOfDay = nightMode ? "night" : "day",
+  weather = "clear",
   reducedMotion = false,
   siteId = "home",
 }) => {
@@ -247,6 +313,8 @@ export const EnvironmentLandscape: React.FC<EnvironmentLandscapeProps> = ({
     <group>
       <BackgroundAtmosphereAndSkyline
         nightMode={nightMode}
+        timeOfDay={timeOfDay}
+        weather={weather}
         reducedMotion={reducedMotion}
         isCommercial={isCommercial}
       />

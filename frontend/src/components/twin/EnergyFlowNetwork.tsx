@@ -6,13 +6,14 @@ interface FlowLinkProps {
   points: [number, number, number][];
   color: string;
   active: boolean;
+  showFlows: boolean;
   powerKw: number;
   reducedMotion: boolean;
 }
 
 const PARTICLE_COUNT = 5;
 
-const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, powerKw, reducedMotion }) => {
+const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, showFlows, powerKw, reducedMotion }) => {
   const particlesRef = useRef<THREE.InstancedMesh>(null);
   const arrowsRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -21,9 +22,9 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, powerKw, 
   const { curve, tubeGeo } = useMemo(() => {
     const vecs = points.map((p) => new THREE.Vector3(...p));
     const c = new THREE.CatmullRomCurve3(vecs);
-    const geo = new THREE.TubeGeometry(c, 36, active ? 0.042 : 0.024, 8, false);
+    const geo = new THREE.TubeGeometry(c, 36, active && showFlows ? 0.044 : 0.024, 8, false);
     return { curve: c, tubeGeo: geo };
-  }, [points, active]);
+  }, [points, active, showFlows]);
 
   useEffect(() => {
     return () => {
@@ -32,10 +33,10 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, powerKw, 
   }, [tubeGeo]);
 
   // Speed scales cleanly with kW power magnitude
-  const speed = Math.min(0.95, 0.22 + Math.sqrt(Math.max(0.1, powerKw)) * 0.14);
+  const speed = Math.min(1.05, 0.24 + Math.sqrt(Math.max(0.1, powerKw)) * 0.14);
 
   useFrame(({ clock }) => {
-    if (!active) return;
+    if (!active || !showFlows) return;
     const tBase = reducedMotion ? 0.35 : clock.getElapsedTime() * speed;
 
     if (particlesRef.current) {
@@ -69,19 +70,17 @@ const FlowConduit: React.FC<FlowLinkProps> = ({ points, color, active, powerKw, 
 
   return (
     <group>
-      {/* Physical Conduit Pipe */}
       <mesh geometry={tubeGeo}>
         <meshStandardMaterial
-          color={active ? color : "#1E293B"}
-          emissive={active ? color : "#000000"}
-          emissiveIntensity={active ? 0.55 : 0}
+          color={active && showFlows ? color : "#1E293B"}
+          emissive={active && showFlows ? color : "#000000"}
+          emissiveIntensity={active && showFlows ? 0.55 : 0}
           roughness={0.35}
           metalness={0.4}
         />
       </mesh>
 
-      {/* Instanced Flowing Particles & Directional Arrows (ONLY rendered when flow is active) */}
-      {active && (
+      {active && showFlows && (
         <>
           <instancedMesh ref={particlesRef} args={[undefined, undefined, PARTICLE_COUNT]}>
             <sphereGeometry args={[0.09, 10, 10]} />
@@ -107,6 +106,9 @@ interface EnergyFlowNetworkProps {
   gridExportKw: number;
   gridImportKw: number;
   reducedMotion: boolean;
+  showFlows?: boolean;
+  undergroundCables?: boolean;
+  hasFault?: boolean;
 }
 
 export const EnergyFlowNetwork: React.FC<EnergyFlowNetworkProps> = ({
@@ -119,113 +121,126 @@ export const EnergyFlowNetwork: React.FC<EnergyFlowNetworkProps> = ({
   gridExportKw,
   gridImportKw,
   reducedMotion,
+  showFlows = true,
+  undergroundCables = false,
+  hasFault = false,
 }) => {
-  // Exact 3D anchor coordinates matching Solar Inverter (1.48, 1.38, -1.5),
-  // House Main Bus (0.65, 0.55, -0.4), BESS (2.0, 0.45, 0.95),
-  // EV Wallbox (5.2, 0.55, 1.35), Wind Base (-5.5, 0.35, -2.7), Grid Cabinet (-4.5, 0.45, 2.45)
+  const depthY = undergroundCables ? -0.18 : 0;
+
   const paths = useMemo(
     () => ({
       solarToHouse: [
         [1.48, 1.25, -1.5],
-        [1.52, 0.55, -0.6],
-        [0.95, 0.35, 0.25],
+        [1.52, 0.55 + depthY, -0.6],
+        [0.95, 0.35 + depthY, 0.25],
       ] as [number, number, number][],
       solarToBattery: [
         [1.56, 1.18, -1.35],
-        [2.05, 0.45, -0.35],
+        [2.05, 0.45 + depthY, -0.35],
         [2.0, 0.45, 0.52],
       ] as [number, number, number][],
       solarToGrid: [
-        [1.42, 0.32, -1.2],
-        [-0.8, 0.18, 1.85],
+        [1.42, 0.32 + depthY, -1.2],
+        [-0.8, 0.18 + depthY, 1.85],
         [-4.25, 0.4, 2.38],
       ] as [number, number, number][],
       batteryToHouse: [
-        [1.5, 0.42, 0.72],
-        [1.1, 0.42, 0.22],
+        [1.5, 0.42 + depthY, 0.72],
+        [1.1, 0.42 + depthY, 0.22],
         [0.72, 0.44, -0.25],
       ] as [number, number, number][],
       gridToHouse: [
         [-4.25, 0.38, 2.35],
-        [-1.8, 0.18, 1.75],
+        [-1.8, 0.18 + depthY, 1.75],
         [0.45, 0.35, 0.45],
       ] as [number, number, number][],
       houseToEv: [
-        [1.35, 0.35, 0.15],
-        [3.1, 0.18, 0.55],
+        [1.35, 0.35 + depthY, 0.15],
+        [3.1, 0.18 + depthY, 0.55],
         [5.18, 0.52, 1.26],
       ] as [number, number, number][],
       windToHouse: [
         [-5.45, 0.35, -2.65],
-        [-3.9, 0.2, -2.0],
+        [-3.9, 0.2 + depthY, -2.0],
         [-1.8, 0.38, -1.2],
       ] as [number, number, number][],
     }),
-    [],
+    [depthY],
   );
 
   return (
     <group>
-      {/* Solar -> House (Emerald) */}
+      {/* Translucent Underground Duct Reveal Strip when Underground Inspection is Active */}
+      {undergroundCables && (
+        <mesh position={[0, 0.045, 0.65]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[12.5, 4.8]} />
+          <meshBasicMaterial color="#00D9FF" transparent opacity={0.14} wireframe />
+        </mesh>
+      )}
+
+      {/* Green = Renewable Generation (Solar -> House / Export, Wind -> House) */}
       <FlowConduit
         points={paths.solarToHouse}
-        color="#10B981"
+        color="#10D99A"
         active={solarKw > 0.05 && loadKw > 0.05}
+        showFlows={showFlows}
         powerKw={Math.min(solarKw, loadKw)}
         reducedMotion={reducedMotion}
       />
+      <FlowConduit
+        points={paths.solarToGrid}
+        color="#10D99A"
+        active={gridExportKw > 0.05}
+        showFlows={showFlows}
+        powerKw={gridExportKw}
+        reducedMotion={reducedMotion}
+      />
+      <FlowConduit
+        points={paths.windToHouse}
+        color="#10D99A"
+        active={windKw > 0.05}
+        showFlows={showFlows}
+        powerKw={windKw}
+        reducedMotion={reducedMotion}
+      />
 
-      {/* Solar -> Battery Charging (Emerald) */}
+      {/* Cyan = Battery Charging */}
       <FlowConduit
         points={paths.solarToBattery}
-        color="#10B981"
+        color="#00D9FF"
         active={solarKw > 0.05 && batteryChargeKw > 0.05}
+        showFlows={showFlows}
         powerKw={batteryChargeKw}
         reducedMotion={reducedMotion}
       />
 
-      {/* Solar -> Grid Export (Emerald) */}
-      <FlowConduit
-        points={paths.solarToGrid}
-        color="#10B981"
-        active={gridExportKw > 0.05}
-        powerKw={gridExportKw}
-        reducedMotion={reducedMotion}
-      />
-
-      {/* Battery -> House Discharge (Cyan) */}
+      {/* Purple = Battery Discharging */}
       <FlowConduit
         points={paths.batteryToHouse}
-        color="#06D6F5"
+        color="#9466FF"
         active={batteryDischargeKw > 0.05}
+        showFlows={showFlows}
         powerKw={batteryDischargeKw}
         reducedMotion={reducedMotion}
       />
 
-      {/* Grid -> House Import (Cyan/Electric Blue) */}
+      {/* Blue = Grid Import Electricity */}
       <FlowConduit
         points={paths.gridToHouse}
-        color="#06D6F5"
+        color="#397BFF"
         active={gridImportKw > 0.05}
+        showFlows={showFlows}
         powerKw={gridImportKw}
         reducedMotion={reducedMotion}
       />
 
-      {/* House -> EV Charger (Cyan) */}
+      {/* Orange = High Consumption / EV Charger (Red if fault detected) */}
       <FlowConduit
         points={paths.houseToEv}
-        color="#06D6F5"
-        active={evLoadKw > 0.05}
-        powerKw={evLoadKw}
-        reducedMotion={reducedMotion}
-      />
-
-      {/* Wind -> House (Cyan) */}
-      <FlowConduit
-        points={paths.windToHouse}
-        color="#06D6F5"
-        active={windKw > 0.05}
-        powerKw={windKw}
+        color={hasFault ? "#FF5263" : "#FFB547"}
+        active={evLoadKw > 0.05 || hasFault}
+        showFlows={showFlows}
+        powerKw={hasFault ? 4.0 : evLoadKw}
         reducedMotion={reducedMotion}
       />
     </group>

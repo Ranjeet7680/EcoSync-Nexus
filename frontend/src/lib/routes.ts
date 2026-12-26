@@ -27,20 +27,26 @@ export const ALL_ROUTES: RouteMeta[] = [
   { index: "17", path: "/energy-trading", label: "Energy Trading", icon: "swap_horiz", group: "energy" },
   { index: "18", path: "/load-balancing", label: "Load Balancing", icon: "tune", group: "energy" },
   { index: "19", path: "/weather", label: "Weather & Irradiance", icon: "wb_sunny", group: "energy" },
+  { index: "31", path: "/what-if", label: "What-If Simulator", icon: "science", group: "energy" },
+  { index: "32", path: "/solar-roi", label: "Solar ROI Calculator", icon: "savings", group: "energy" },
 
   { index: "07", path: "/devices/add", label: "Pair Device", icon: "add_circle", group: "operations" },
   { index: "09", path: "/rooms", label: "Rooms & Zones", icon: "meeting_room", group: "operations" },
   { index: "11", path: "/anomalies", label: "Anomalies", icon: "warning", group: "operations" },
   { index: "25", path: "/notifications", label: "Notifications", icon: "notifications", group: "operations" },
   { index: "26", path: "/properties", label: "Properties & Sites", icon: "domain", group: "operations" },
+  { index: "33", path: "/outage-simulator", label: "Outage Simulator", icon: "power_off", group: "operations" },
+  { index: "34", path: "/event-replay", label: "3D Event Replay", icon: "history", group: "operations" },
 
   { index: "20", path: "/nexus-ai", label: "Nexus AI", icon: "smart_toy", group: "ai" },
   { index: "21", path: "/optimization", label: "Optimization Queue", icon: "trending_up", group: "ai" },
   { index: "23", path: "/goals", label: "Energy Goals", icon: "flag", group: "ai" },
+  { index: "35", path: "/bill-analyzer", label: "Bill Analyzer & OCR", icon: "document_scanner", group: "ai" },
 
   { index: "27", path: "/admin", label: "Admin & Audit Log", icon: "admin_panel_settings", group: "account" },
-  { index: "28", path: "/profile", label: "Profile", icon: "person", group: "account" },
-  { index: "29", path: "/subscription", label: "Subscription", icon: "workspace_premium", group: "account" },
+  { index: "28", path: "/profile", label: "Profile & AI DP", icon: "person", group: "account" },
+  { index: "36", path: "/badges", label: "Badges & Certs", icon: "workspace_premium", group: "primary" },
+  { index: "29", path: "/subscription", label: "Subscription", icon: "card_membership", group: "account" },
 ];
 
 export const DESKTOP_RAIL_PRIMARY = ALL_ROUTES.filter((r) => r.group === "primary");

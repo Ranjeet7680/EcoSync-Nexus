@@ -1268,10 +1268,12 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
       const dailySlice = rawSite.daily.slice(-days);
       const devs = store.devices[sid] || [];
       const catTotals: Record<string, number> = {};
+      const roomTotals: Record<string, number> = {};
       for (const dev of devs) {
         if (["solar", "battery", "wind", "meter"].includes(dev.category)) continue;
         const kw = dev.status !== "offline" && dev.is_on ? dev.current_kw || 0 : dev.rated_kw * 0.12;
         catTotals[dev.category] = Number(((catTotals[dev.category] || 0) + kw).toFixed(2));
+        roomTotals[dev.room_name] = Number(((roomTotals[dev.room_name] || 0) + kw).toFixed(2));
       }
       const avgDailyLoad = dailySlice.reduce((a, d) => a + d.load_kwh, 0) / Math.max(1, dailySlice.length);
       const hourlyShape = rawSite.previous_day_hourly.map((h) => h.load_kw);
@@ -1291,12 +1293,35 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
       const prevKwh = Number(prior.reduce((a, r) => a + r.load_kwh, 0).toFixed(1));
       const curSolar = Number(cur.reduce((a, r) => a + r.solar_kwh, 0).toFixed(1));
       const prevSolar = Number(prior.reduce((a, r) => a + r.solar_kwh, 0).toFixed(1));
+      const totalLoadKwh = Number(dailySlice.reduce((a, r) => a + r.load_kwh, 0).toFixed(1));
+      const totalSolarKwh = Number(dailySlice.reduce((a, r) => a + r.solar_kwh, 0).toFixed(1));
+      const totalImpKwh = Number(dailySlice.reduce((a, r) => a + r.imported_kwh, 0).toFixed(1));
+      const totalExpKwh = Number(dailySlice.reduce((a, r) => a + r.exported_kwh, 0).toFixed(1));
+      const selfConsumedSolar = Number(Math.max(0, totalSolarKwh - totalExpKwh).toFixed(1));
       return {
         site_id: sid,
         days,
         heatmap,
         daily: dailySlice,
         category_breakdown: Object.entries(catTotals).map(([category, kw]) => ({ category, kw })),
+        room_breakdown: Object.entries(roomTotals).map(([room, kw]) => ({ room, kw })),
+        sankey: {
+          nodes: [
+            { name: "Rooftop Solar" },
+            { name: "Utility Grid" },
+            { name: "Energy Bus" },
+            { name: "Building Loads" },
+            { name: "Grid Export" },
+            { name: "Battery BESS" },
+          ],
+          links: [
+            { source: "Rooftop Solar", target: "Energy Bus", value: selfConsumedSolar },
+            { source: "Rooftop Solar", target: "Grid Export", value: Math.max(0.1, totalExpKwh) },
+            { source: "Utility Grid", target: "Energy Bus", value: Math.max(0.1, totalImpKwh) },
+            { source: "Energy Bus", target: "Building Loads", value: Math.max(0.1, Number((totalLoadKwh * 0.86).toFixed(1))) },
+            { source: "Energy Bus", target: "Battery BESS", value: Math.max(0.1, Number((totalLoadKwh * 0.14).toFixed(1))) },
+          ],
+        },
         comparison: {
           current_load_kwh: curKwh,
           previous_load_kwh: prevKwh,
@@ -1315,11 +1340,18 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
       const forecast = Array.from({ length: steps }, (_, i) => {
         const ref = baseFc[i % baseFc.length];
         const wave = 1 + Math.sin(i * 0.25) * 0.05;
+        const ridge = Number((ref.load_kw * wave).toFixed(2));
+        const rf = Number((ref.load_kw * (1 + Math.cos(i * 0.22) * 0.04)).toFixed(2));
+        const gbm = Number((ref.load_kw * (0.985 + Math.sin(i * 0.18) * 0.035)).toFixed(2));
         return {
           step_hour: i + 1,
           timestamp_utc: ref.ts_utc,
           baseline_kw: Number((ref.load_kw * 1.04).toFixed(2)),
-          regression_kw: Number((ref.load_kw * wave).toFixed(2)),
+          regression_kw: ridge,
+          random_forest_kw: rf,
+          gbm_kw: gbm,
+          lower_kw: Number((ridge * 0.88).toFixed(2)),
+          upper_kw: Number((ridge * 1.12).toFixed(2)),
           solar_forecast_kw: Number((ref.solar_kw * wave).toFixed(2)),
         };
       });
@@ -1335,14 +1367,64 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
           mae_kw: Number((maeBase * 0.84).toFixed(3)),
           rmse_kw: Number((maeBase * 1.12).toFixed(3)),
           mape_pct: Number((4.8 + (sid === "home" ? 0.6 : 0.2)).toFixed(1)),
+          wape_pct: Number((4.1 + (sid === "home" ? 0.4 : 0.2)).toFixed(1)),
+        },
+        random_forest_metrics: {
+          mae_kw: Number((maeBase * 0.79).toFixed(3)),
+          rmse_kw: Number((maeBase * 1.05).toFixed(3)),
+          mape_pct: 4.5,
+          wape_pct: 3.9,
+        },
+        gbm_metrics: {
+          mae_kw: Number((maeBase * 0.75).toFixed(3)),
+          rmse_kw: Number((maeBase * 1.01).toFixed(3)),
+          mape_pct: 4.2,
+          wape_pct: 3.6,
         },
         baseline_metrics: {
           mae_kw: Number(maeBase.toFixed(3)),
           rmse_kw: Number((maeBase * 1.35).toFixed(3)),
           mape_pct: 6.9,
+          wape_pct: 6.2,
         },
+        feature_importance: [
+          { feature: "Lag-24h Load", weight: 0.34 },
+          { feature: "Hour of Day (sin/cos)", weight: 0.24 },
+          { feature: "Rolling 6h Mean", weight: 0.18 },
+          { feature: "Solar Irradiance", weight: 0.12 },
+          { feature: "Weekday / Weekend", weight: 0.08 },
+          { feature: "Tariff Tier", weight: 0.04 },
+        ],
         forecast,
       };
+    }
+
+    if (sub === "activity") {
+      return store.activityLog.filter((a) => a.site_id === sid || a.site_id === "all").slice(0, 12);
+    }
+
+    if (sub === "devices/bulk" && method === "POST") {
+      const action = String(body.action || "eco");
+      const ids = Array.isArray(body.device_ids) ? (body.device_ids as string[]) : [];
+      for (const d of store.devices[sid] || []) {
+        if (ids.length > 0 && !ids.includes(d.id)) continue;
+        if (["solar", "battery", "wind", "meter"].includes(d.category) || d.status === "offline") continue;
+        if (action === "off") {
+          d.is_on = false;
+          d.status = "standby";
+          d.current_kw = 0;
+        } else if (action === "on") {
+          d.is_on = true;
+          d.status = "online";
+          d.current_kw = Number((d.rated_kw * 0.75).toFixed(2));
+        } else if (action === "eco") {
+          d.mode = "Eco-Smart";
+          if (d.is_on) d.current_kw = Number((d.rated_kw * 0.58).toFixed(2));
+        }
+      }
+      logActivity(store, sid, "Operator", `BULK_DEVICES_${action.toUpperCase()}`, `${ids.length || "All"} controllable nodes`);
+      persistStore(store);
+      return store.devices[sid] || [];
     }
 
     if (sub === "bills") {
@@ -1584,6 +1666,7 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
     }
 
     if (sub === "notifications") return store.notifications[sid] || [];
+    if (sub === "alerts") return store.anomalies[sid] || [];
 
     if (sub === "reports/preview") {
       const startDate = url.searchParams.get("start_date") || "2026-11-24";
@@ -1647,6 +1730,12 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
         kw: Number(Math.max(0, (dev!.current_kw || dev!.rated_kw * 0.5) * (0.65 + (h.load_kw / Math.max(1, rawSite.snapshot.load_kw)) * 0.35)).toFixed(2)),
       }));
       return { ...dev, history_24h };
+    }
+    if (!action && method === "DELETE") {
+      store.devices[ownerSid] = (store.devices[ownerSid] || []).filter((d) => d.id !== devId);
+      logActivity(store, ownerSid, "Operator", "DEVICE_REMOVED", dev.name);
+      persistStore(store);
+      return { deleted: devId };
     }
     if (!action && method === "PATCH") {
       if (body.name !== undefined) dev.name = String(body.name);
@@ -1904,7 +1993,7 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
 
     let answer = "";
     let proposal: Record<string, unknown> | null = null;
-    if (q.includes("ev") || q.includes("charg") || q.includes("cheap") || q.includes("सस्ता") || q.includes("चार्ज")) {
+    if (/\bev\b/i.test(q) || q.includes("electric vehicle") || q.includes("charg") || q.includes("cheap") || q.includes("सस्ता") || q.includes("चार्ज")) {
       answer =
         lang === "hi"
           ? `${site.name} के लिए सबसे सस्ता EV चार्जिंग समय 22:00–01:00 है (12 kWh @ 4 kW)। ऑफ-पीक में ${sym}48.00 की बचत होगी।`
@@ -1919,7 +2008,7 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
         currency: sym,
         action_payload: { type: "ev_schedule", start_time_local: "22:00", end_time_local: "01:00", target_kwh: 12, charger_kw: 4 },
       };
-    } else if (q.includes("highest") || q.includes("top") || q.includes("सबसे ज्यादा")) {
+    } else if (q.includes("highest") || q.includes("top") || q.includes("wast") || q.includes("device") || q.includes("सबसे ज्यादा")) {
       answer =
         lang === "hi"
           ? `${site.name} में इस समय सबसे अधिक खपत ${topDev?.name || "HVAC"} (${(topDev?.current_kw || 0).toFixed(2)} kW) कर रहा है।`
@@ -1964,7 +2053,18 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
     }
   }
 
-  // Notifications
+  // Notifications & Alerts
+  const alertAckMatch = pathname.match(/^\/api\/alerts\/([^/]+)\/acknowledge$/);
+  if (alertAckMatch && method === "POST") {
+    for (const list of Object.values(store.anomalies)) {
+      const hit = list.find((a) => a.id === alertAckMatch[1]);
+      if (hit) {
+        hit.status = "acknowledged";
+        persistStore(store);
+        return { id: hit.id, status: "acknowledged" };
+      }
+    }
+  }
   const notifMatch = pathname.match(/^\/api\/notifications\/([^/]+)\/read$/);
   if (notifMatch && method === "POST") {
     for (const list of Object.values(store.notifications)) {

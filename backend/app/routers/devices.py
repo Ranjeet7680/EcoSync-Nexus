@@ -199,6 +199,17 @@ def recover_device(device_id: str, db: Session = Depends(get_db)) -> dict[str, A
     return _device_to_dict(dev, rooms)
 
 
+@router.delete("/devices/{device_id}")
+def delete_device(device_id: str, db: Session = Depends(get_db)) -> dict[str, str]:
+    dev = db.query(Device).filter(Device.id == device_id).first()
+    if not dev:
+        raise HTTPException(status_code=404, detail="Device not found")
+    db.add(ActivityLog(site_id=dev.site_id, actor_role="admin", actor_name="Operator", action="DEVICE_REMOVED", target=dev.name, details_json={"device_id": dev.id}))
+    db.delete(dev)
+    db.commit()
+    return {"deleted": device_id}
+
+
 @router.get("/sites/{site_id}/rooms")
 def list_rooms(site_id: str, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     sid = _resolve_site_id(site_id)

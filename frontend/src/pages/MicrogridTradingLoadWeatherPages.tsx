@@ -235,7 +235,7 @@ export const LoadBalancingPage: React.FC = () => {
 };
 
 export const WeatherPage: React.FC = () => {
-  const { activeSiteId, theme } = useEcoSync();
+  const { activeSiteId, snapshot, theme } = useEcoSync();
   const wQuery = useQuery({
     queryKey: ["weather", activeSiteId],
     queryFn: () =>
@@ -269,7 +269,7 @@ export const WeatherPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
           <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Site Weather Station</span>
           <p className="font-headline text-headline-sm mt-1">{wQuery.data?.location || "—"}</p>
@@ -277,11 +277,17 @@ export const WeatherPage: React.FC = () => {
         </div>
         <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
           <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Solar Irradiance (GHI)</span>
-          <p className="font-mono text-mono-lg text-warning mt-1">{wQuery.data?.current_irradiance_wm2 ?? 0} W/m²</p>
+          <p className="font-mono text-mono-lg text-amber-warn mt-1">{wQuery.data?.current_irradiance_wm2 ?? 0} W/m²</p>
         </div>
         <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
           <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ambient Temperature</span>
           <p className="font-mono text-mono-lg text-cyan-accent mt-1">{wQuery.data?.current_temp_c ?? 24}°C</p>
+        </div>
+        <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
+          <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Wind Velocity & Cloud</span>
+          <p className="font-mono text-mono-lg text-emerald-green mt-1">
+            {(snapshot?.wind_speed_ms ?? 5.4).toFixed(1)} m/s · {wQuery.data?.hourly?.[0]?.cloud_cover_pct ?? 18}%
+          </p>
         </div>
       </div>
 

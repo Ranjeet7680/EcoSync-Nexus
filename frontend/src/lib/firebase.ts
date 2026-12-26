@@ -6,13 +6,18 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  onAuthStateChanged,
+  reload,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
+  signOut,
+  updateProfile,
   type Auth,
+  type User,
 } from "firebase/auth";
 
 const firebaseConfig = {
@@ -25,6 +30,7 @@ const firebaseConfig = {
 };
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+export const activeFirebaseProjectId = firebaseConfig.projectId || "";
 
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
@@ -59,7 +65,7 @@ export function mapFirebaseErrorMessage(err: unknown): string {
     case "auth/popup-closed-by-user":
       return "Google sign-in popup was closed before finishing.";
     case "auth/unauthorized-domain":
-      return "This domain is not added in Firebase Console -> Authentication -> Authorized domains.";
+      return `Domain "${typeof window !== "undefined" ? window.location.hostname : "app"}" is not yet authorized in Firebase Console -> Authentication -> Authorized domains. Email/Password and Demo Operator work right away.`;
     case "auth/network-request-failed":
       return "Network error contacting Firebase. Check your connection.";
     default:
@@ -71,7 +77,29 @@ export interface FirebaseUserSummary {
   email: string;
   full_name: string;
   uid: string;
+  photoURL?: string | null;
+  emailVerified?: boolean;
+  provider?: string;
   redirected?: boolean;
+}
+
+function toSummary(u: User): FirebaseUserSummary {
+  return {
+    email: u.email || "",
+    full_name: u.displayName || u.email?.split("@")[0] || "EcoSync Operator",
+    uid: u.uid,
+    photoURL: u.photoURL,
+    emailVerified: u.emailVerified,
+    provider: u.providerData?.[0]?.providerId || "firebase",
+  };
+}
+
+export function subscribeFirebaseAuth(cb: (user: FirebaseUserSummary | null) => void): () => void {
+  const auth = getFirebaseAuth();
+  if (!auth) return () => {};
+  return onAuthStateChanged(auth, (user) => {
+    cb(user ? toSummary(user) : null);
+  });
 }
 
 export async function signInWithFirebaseGoogle(rememberMe = true): Promise<FirebaseUserSummary | null> {
@@ -84,11 +112,7 @@ export async function signInWithFirebaseGoogle(rememberMe = true): Promise<Fireb
 
   try {
     const cred = await signInWithPopup(auth, provider);
-    return {
-      email: cred.user.email || "",
-      full_name: cred.user.displayName || "EcoSync Operator",
-      uid: cred.user.uid,
-    };
+    return toSummary(cred.user);
   } catch (err) {
     const code =
       typeof err === "object" && err !== null && "code" in err
@@ -107,11 +131,7 @@ export async function completeFirebaseGoogleRedirect(): Promise<FirebaseUserSumm
   if (!auth) return null;
   const cred = await getRedirectResult(auth);
   if (!cred?.user) return null;
-  return {
-    email: cred.user.email || "",
-    full_name: cred.user.displayName || "EcoSync Operator",
-    uid: cred.user.uid,
-  };
+  return toSummary(cred.user);
 }
 
 export async function signInWithFirebaseEmail(
@@ -123,30 +143,30 @@ export async function signInWithFirebaseEmail(
   if (!auth) return null;
   await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
   const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-  return {
-    email: cred.user.email || email,
-    full_name: cred.user.displayName || "EcoSync Operator",
-    uid: cred.user.uid,
-  };
+  return toSummary(cred.user);
 }
 
 export async function registerWithFirebaseEmail(
   email: string,
   password: string,
+  fullName?: string,
 ): Promise<FirebaseUserSummary | null> {
   const auth = getFirebaseAuth();
   if (!auth) return null;
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (fullName?.trim()) {
+    try {
+      await updateProfile(cred.user, { displayName: fullName.trim() });
+    } catch {
+      // non-fatal
+    }
+  }
   try {
     await sendEmailVerification(cred.user);
   } catch {
     // non-fatal if rate-limited
   }
-  return {
-    email: cred.user.email || email,
-    full_name: cred.user.displayName || "EcoSync Operator",
-    uid: cred.user.uid,
-  };
+  return toSummary(cred.user);
 }
 
 export async function sendFirebasePasswordReset(email: string): Promise<boolean> {
@@ -154,4 +174,31 @@ export async function sendFirebasePasswordReset(email: string): Promise<boolean>
   if (!auth) return false;
   await sendPasswordResetEmail(auth, email.trim());
   return true;
+}
+
+export async function resendFirebaseVerification(): Promise<boolean> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) return false;
+  await reload(auth.currentUser);
+  if (auth.currentUser.emailVerified) return true;
+  await sendEmailVerification(auth.currentUser);
+  return true;
+}
+
+export async function updateFirebaseDisplayProfile(displayName?: string): Promise<void> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) return;
+  if (displayName?.trim()) {
+    await updateProfile(auth.currentUser, { displayName: displayName.trim() });
+  }
+}
+
+export async function signOutFirebase(): Promise<void> {
+  const auth = getFirebaseAuth();
+  if (!auth) return;
+  try {
+    await signOut(auth);
+  } catch {
+    // ignore
+  }
 }

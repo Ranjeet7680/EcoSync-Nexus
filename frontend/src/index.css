@@ -39,6 +39,54 @@ html,
 body {
   overflow-x: clip;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+/* Single subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 168, 192, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 217, 154, 0.5);
+}
+
+.density-compact .eco-card {
+  padding: 0.85rem !important;
+}
+.density-compact .eco-grid {
+  gap: 0.65rem !important;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(148, 168, 192, 0.08) 25%, rgba(0, 217, 255, 0.14) 50%, rgba(148, 168, 192, 0.08) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s infinite linear;
+}
+
+@keyframes nxFlowDash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+.nxflow {
+  animation: nxFlowDash 1.7s linear infinite;
 }
 
 @keyframes energyFlow {

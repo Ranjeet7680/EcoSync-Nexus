@@ -5,6 +5,19 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../context/AuthContext";
 import { useEcoSync } from "../context/EcoSyncContext";
 import { apiFetch } from "../lib/api";
+import {
+  activeFirebaseProjectId,
+  resendFirebaseVerification,
+  updateFirebaseDisplayProfile,
+} from "../lib/firebase";
+import {
+  BADGE_CATALOG,
+  buildSocialShareUrls,
+  evaluateAllBadges,
+  generateAiAvatarDataUrl,
+  loadStreakState,
+  type AvatarStyle,
+} from "../lib/gamificationEngine";
 
 export const NotificationsPage: React.FC = () => {
   const { activeSiteId } = useEcoSync();
@@ -244,75 +257,263 @@ export const AdminPage: React.FC = () => {
 };
 
 export const ProfilePage: React.FC = () => {
-  const { appState, updateState, pushToast } = useEcoSync();
-  const { authenticated, user, sessions, revokeSession, refreshAuth } = useAuth();
+  const { appState, snapshot, updateState, pushToast } = useEcoSync();
+  const { authenticated, user, firebaseUser, firebaseReady, sessions, revokeSession, refreshAuth } = useAuth();
   const [name, setName] = useState(user?.full_name || appState?.profile_json?.name || "Ranjeet Kumar");
   const [title, setTitle] = useState(appState?.profile_json?.role_title || "Team Leader · Energy Systems Architect");
   const [email, setEmail] = useState(user?.email || appState?.profile_json?.email || "ranjeet.kumar@nexora.energy");
+  const [avatarUrl, setAvatarUrl] = useState(appState?.profile_json?.avatar_url || user?.photoURL || "");
+  const [aiPrompt, setAiPrompt] = useState("Solar Architect Holographic Visor");
+  const [aiStyle, setAiStyle] = useState<AvatarStyle>("cyber-architect");
+  const [aiColor, setAiColor] = useState("#10D99A");
+  const [aiSeed, setAiSeed] = useState(1);
 
   useEffect(() => {
     if (user) {
       setName(user.full_name);
       setEmail(user.email);
+      if (!appState?.profile_json?.avatar_url && user.photoURL) {
+        setAvatarUrl(user.photoURL);
+      }
     }
-  }, [user]);
+  }, [user, appState?.profile_json?.avatar_url]);
+
+  const userKey = user?.email || user?.id || email || "demo";
+  const streak = loadStreakState(userKey);
+  const evaluated = evaluateAllBadges(
+    {
+      solarKw: snapshot?.solar_kw ?? 6.42,
+      streakDays: streak.currentStreak,
+      independencePct: snapshot?.grid_independence_pct ?? 84,
+      carbonKg: snapshot?.carbon_saved_kg ?? 148,
+      aiActions: streak.totalCheckIns + streak.completedMissionIds.length + 2,
+    },
+    streak.unlockedBadgeIds,
+  );
+  const unlockedBadgesCount = evaluated.filter((b) => b.unlocked).length;
+  const socialProfileLinks = buildSocialShareUrls({
+    title: `${name} reached Level ${streak.level} (${streak.currentStreak}-day streak, ${unlockedBadgesCount}/${BADGE_CATALOG.length} badges) on EcoSync Nexus`,
+    summary: `Monitoring clean energy & carbon reduction on EcoSync Nexus v5.0`,
+  });
+
+  const handleGenerateAiDp = () => {
+    const nextSeed = aiSeed + 1;
+    setAiSeed(nextSeed);
+    const dataUrl = generateAiAvatarDataUrl({
+      name,
+      prompt: aiPrompt,
+      style: aiStyle,
+      accentColor: aiColor,
+      seed: nextSeed,
+      showInitials: true,
+    });
+    setAvatarUrl(dataUrl);
+    pushToast("Generated fresh AI Operator DP!", "success");
+  };
+
+  const handleApplyAvatar = async () => {
+    await updateState({ profile_json: { name, role_title: title, email, avatar_url: avatarUrl } });
+    pushToast("Profile DP synced to Workspace Header & Sidebar!", "success");
+  };
+
+  const handleUploadAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setAvatarUrl(reader.result);
+        pushToast("Loaded image into DP preview — click Apply DP to save.", "info");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateState({ profile_json: { name, role_title: title, email } });
-    pushToast("Operator profile saved", "success");
+    try {
+      await updateFirebaseDisplayProfile(name);
+    } catch {
+      // non-fatal when not signed into Firebase
+    }
+    await updateState({ profile_json: { name, role_title: title, email, avatar_url: avatarUrl } });
+    pushToast("Operator profile saved & synced", "success");
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
-      <form onSubmit={saveProfile} className="lg:col-span-7 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h2 className="font-headline text-headline-sm">Operator Profile & Account</h2>
-          <span className={`px-3 py-1 rounded-full font-label text-label-sm ${authenticated ? "bg-emerald-green/15 text-emerald-green" : "bg-sky-blue/15 text-sky-blue"}`}>
-            {authenticated ? `Authenticated (${user?.role || "operator"})` : "Demo Guest Mode"}
-          </span>
-        </div>
-        {authenticated && user && (
-          <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Signed in as <span className="text-emerald-green">{user.full_name}</span> · {user.email}
-          </p>
-        )}
-        <label className="flex flex-col gap-1 text-label-sm">
-          <span>Full Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1 text-label-sm">
-          <span>Role Title</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1 text-label-sm">
-          <span>Account / Demo Email</span>
-          <input value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="px-5 py-2.5 min-h-[44px] rounded-full bg-emerald-green text-on-emerald-green font-label text-label-md">
-            Save Profile
-          </button>
-          {authenticated ? (
-            <Link to="/logout" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-md">
-              Sign Out
+    <div className="flex flex-col gap-gutter-md">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+        <div className="lg:col-span-5 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-headline text-headline-sm">AI DP Portrait Generator</h2>
+              <p className="text-xs text-slate-400">Synthesize custom 512×512 AI Eco-Architect avatars</p>
+            </div>
+            <Link to="/badges" className="px-3 py-1 rounded-full bg-amber-warn/15 text-amber-warn font-mono text-xs">
+              🔥 {streak.currentStreak}d · {unlockedBadgesCount}/50
             </Link>
-          ) : (
-            <>
-              <Link to="/login" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-emerald-green/40 text-emerald-green font-label text-label-md">
-                Sign In
-              </Link>
-              <Link to="/register" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
-                Create Account
-              </Link>
-            </>
-          )}
-        </div>
-      </form>
+          </div>
 
-      <div className="lg:col-span-5 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-emerald-green/60 bg-[#050B14] flex items-center justify-center shrink-0">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Operator Display Picture" className="w-full h-full object-cover" />
+              ) : (
+                <span className="font-headline text-3xl text-emerald-green">{name.slice(0, 2).toUpperCase()}</span>
+              )}
+            </div>
+            <div className="flex flex-col gap-2 flex-1 text-xs">
+              <button
+                type="button"
+                onClick={handleGenerateAiDp}
+                className="px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-green to-cyan-accent text-on-emerald-green font-label font-semibold"
+              >
+                Generate AI DP
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleApplyAvatar()}
+                disabled={!avatarUrl}
+                className="px-3.5 py-2 rounded-full border border-emerald-green/50 text-emerald-green font-label disabled:opacity-40"
+              >
+                Apply to Profile & Header
+              </button>
+              <div className="flex gap-2">
+                {avatarUrl && (
+                  <a
+                    href={avatarUrl}
+                    download="ecosync-ai-dp.png"
+                    className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-slate-700 text-slate-300 hover:border-cyan-accent"
+                  >
+                    Save PNG
+                  </a>
+                )}
+                <label className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-slate-700 text-slate-300 cursor-pointer hover:border-emerald-green">
+                  Upload Photo
+                  <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-1 text-xs">
+            <span>AI Style Prompt</span>
+            <input
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-slate-700 px-3 py-2"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <select
+              value={aiStyle}
+              onChange={(e) => setAiStyle(e.target.value as AvatarStyle)}
+              className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-slate-700 px-3 py-2"
+            >
+              <option value="cyber-architect">Cyber Solar Architect</option>
+              <option value="bio-circuit">Neon Bio-Circuit</option>
+              <option value="orbital-halo">Orbital Halo</option>
+              <option value="prism-emerald">Prism Emerald</option>
+              <option value="solar-nexus">Solar Nexus</option>
+            </select>
+            <div className="flex items-center justify-around rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-slate-700 px-2">
+              {["#10D99A", "#00D9FF", "#397BFF", "#9466FF", "#FFB547"].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Accent ${c}`}
+                  onClick={() => setAiColor(c)}
+                  className={`w-5 h-5 rounded-full border-2 ${aiColor === c ? "border-white scale-110" : "border-transparent"}`}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant text-xs">
+            <a href={socialProfileLinks.linkedinPost} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-[#0A66C2] text-white">
+              Share to LinkedIn
+            </a>
+            <a href={socialProfileLinks.whatsapp} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-[#25D366]/20 text-[#25D366] border border-[#25D366]/40">
+              WhatsApp
+            </a>
+            <Link to="/badges" className="px-3 py-1.5 rounded-full border border-cyan-accent/40 text-cyan-accent">
+              View 50 Badges & Certs →
+            </Link>
+          </div>
+        </div>
+
+        <form onSubmit={saveProfile} className="lg:col-span-7 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 className="font-headline text-headline-sm">Firebase & Vercel Operator Account</h2>
+              <p className="font-mono text-[11px] text-slate-400">
+                Firebase Project: {activeFirebaseProjectId || "Unconfigured"} · {firebaseReady ? "Vercel Client Ready" : "Missing Env"}
+              </p>
+            </div>
+            <span className={`px-3 py-1 rounded-full font-label text-label-sm ${authenticated ? "bg-emerald-green/15 text-emerald-green" : "bg-sky-blue/15 text-sky-blue"}`}>
+              {firebaseUser ? `Firebase Auth (${firebaseUser.provider})` : authenticated ? `Authenticated (${user?.role || "operator"})` : "Demo Guest Mode"}
+            </span>
+          </div>
+
+          {authenticated && user && (
+            <div className="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-emerald-green/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-mono text-slate-300">
+                Signed in as <strong className="text-emerald-green">{user.full_name}</strong> · UID: {user.id.slice(0, 14)}
+              </span>
+              {firebaseUser && !firebaseUser.emailVerified && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await resendFirebaseVerification();
+                    pushToast("Sent Firebase verification email!", "success");
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-amber-warn/20 text-amber-warn"
+                >
+                  Verify Email
+                </button>
+              )}
+            </div>
+          )}
+
+          <label className="flex flex-col gap-1 text-label-sm">
+            <span>Full Name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-label-sm">
+            <span>Role Title</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1 text-label-sm">
+            <span>Account / Demo Email</span>
+            <input value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2" />
+          </label>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" className="px-5 py-2.5 min-h-[44px] rounded-full bg-emerald-green text-on-emerald-green font-label text-label-md">
+              Save & Sync Profile
+            </button>
+            {authenticated ? (
+              <Link to="/logout" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-md">
+                Sign Out
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-emerald-green/40 text-emerald-green font-label text-label-md">
+                  Sign In with Firebase / Google
+                </Link>
+                <Link to="/register" className="px-5 py-2.5 min-h-[44px] inline-flex items-center rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
+                  Create Account
+                </Link>
+              </>
+            )}
+          </div>
+        </form>
+      </div>
+
+      <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-headline text-title-lg">Session Management</h3>
+          <h3 className="font-headline text-title-lg">Active Sessions & Device Bindings</h3>
           <button
             type="button"
             onClick={() => refreshAuth()}
@@ -322,21 +523,23 @@ export const ProfilePage: React.FC = () => {
           </button>
         </div>
         {!authenticated ? (
-          <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col gap-3">
-            <p>You are currently exploring EcoSync Nexus without signing in. Sign in to create and manage persistent server sessions, OTP verification, and role-protected operator controls.</p>
+          <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-2xl">Sign in with Firebase Google/Email Auth to persist your operator profile, AI DP, streak shields, 50 badges, and verifiable certificates across Vercel deployments.</p>
             <div className="flex gap-2">
               <Link to="/login" className="px-4 py-2 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm">
                 Sign In Now
               </Link>
-              <Link to="/splash" className="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">
-                Auth Flow Start
+              <Link to="/badges" className="px-4 py-2 rounded-full border border-cyan-accent/40 text-cyan-accent font-label text-label-sm">
+                Badges & Streak Hub
               </Link>
             </div>
           </div>
         ) : sessions.length === 0 ? (
-          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No active sessions returned.</p>
+          <p className="text-body-sm text-emerald-green font-mono">
+            Firebase Client Token Active ({firebaseUser?.email || user?.email}) · Persisted across reloads.
+          </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {sessions.map((s) => (
               <div
                 key={s.id}
@@ -425,7 +628,7 @@ export const SubscriptionPage: React.FC = () => {
 };
 
 export const SettingsPage: React.FC = () => {
-  const { appState, theme, language, mode, updateState, setMode, refreshAll, pushToast } = useEcoSync();
+  const { appState, themePreference, setThemePreference, density, toggleDensity, dataSource, language, mode, updateState, setMode, refreshAll, pushToast } = useEcoSync();
   const [confirmReset, setConfirmReset] = useState(false);
 
   const handleResetDemo = async () => {
@@ -447,11 +650,26 @@ export const SettingsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="flex flex-col gap-1 text-label-sm">
-            <span>Theme</span>
-            <select value={theme} onChange={(e) => updateState({ theme: e.target.value as "dark" | "light" })} className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2">
+            <span>Theme Preference</span>
+            <select
+              value={themePreference}
+              onChange={(e) => setThemePreference(e.target.value as "dark" | "light" | "auto")}
+              className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2"
+            >
               <option value="dark">Dark Telemetry</option>
               <option value="light">Light Daylight</option>
+              <option value="auto">Automatic (Follow OS)</option>
             </select>
+          </label>
+          <label className="flex flex-col gap-1 text-label-sm">
+            <span>Dashboard Density</span>
+            <button
+              type="button"
+              onClick={toggleDensity}
+              className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 text-left capitalize"
+            >
+              {density} Mode (Click to toggle)
+            </button>
           </label>
           <label className="flex flex-col gap-1 text-label-sm">
             <span>Language (Nexus AI & Preferences)</span>
@@ -503,7 +721,7 @@ export const SettingsPage: React.FC = () => {
           </div>
           <div>
             <h2 className="font-headline text-headline-sm">About EcoSync Nexus</h2>
-            <span className="text-label-sm text-emerald-green">Demo Build v4.2</span>
+            <span className="text-label-sm text-emerald-green">EcoSync Nexus v5.0 · Source: {dataSource}</span>
           </div>
         </div>
 

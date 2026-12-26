@@ -97,6 +97,7 @@ interface CameraRigProps {
   focusTrigger: number;
   resetTrigger: number;
   reducedMotion: boolean;
+  tourActive?: boolean;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
 }
 
@@ -105,6 +106,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   focusTrigger,
   resetTrigger,
   reducedMotion,
+  tourActive = false,
   controlsRef,
 }) => {
   const { camera, size } = useThree();
@@ -179,8 +181,19 @@ export const CameraRig: React.FC<CameraRigProps> = ({
     };
   }, [controlsRef]);
 
-  useFrame((_, delta) => {
-    if (!animatingRef.current || !controlsRef.current) return;
+  useFrame(({ clock }, delta) => {
+    if (!controlsRef.current) return;
+    if (tourActive && !reducedMotion) {
+      const t = clock.getElapsedTime() * 0.28;
+      const radius = 15.8 * aspectScale;
+      desiredPosRef.current.set(Math.cos(t) * radius, 8.8 * aspectScale + Math.sin(t * 2) * 1.6, Math.sin(t) * radius);
+      desiredTargetRef.current.set(-0.3, 1.5, -0.2);
+      camera.position.lerp(desiredPosRef.current, Math.min(1, delta * 2.4));
+      controlsRef.current.target.lerp(desiredTargetRef.current, Math.min(1, delta * 3));
+      controlsRef.current.update();
+      return;
+    }
+    if (!animatingRef.current) return;
     const alpha = Math.min(1, delta * 4.5);
     camera.position.lerp(desiredPosRef.current, alpha);
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha);

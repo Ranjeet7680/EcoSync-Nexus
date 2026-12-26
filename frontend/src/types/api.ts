@@ -12,6 +12,8 @@ export interface AppStateData {
     role_title?: string;
     email?: string;
     organization?: string;
+    avatar_url?: string;
+    firebase_uid?: string;
     alerts_email?: boolean;
     alerts_push?: boolean;
   };

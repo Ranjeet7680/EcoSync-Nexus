@@ -1,7 +1,16 @@
 import { handleStaticApi } from "./staticDemoEngine";
 
+export type DataSourceMode =
+  | "production-api"
+  | "websocket"
+  | "local-sim"
+  | "bundled-json"
+  | "offline-cache";
+
 let currentRole: "admin" | "viewer" = "admin";
 let sessionToken: string | null = localStorage.getItem("ecosync-session-token");
+let currentDataSource: DataSourceMode = "local-sim";
+const listeners = new Set<(mode: DataSourceMode) => void>();
 
 export function setApiRole(role: "admin" | "viewer"): void {
   currentRole = role;
@@ -20,6 +29,22 @@ export function getSessionToken(): string | null {
   return sessionToken;
 }
 
+export function setDataSourceMode(mode: DataSourceMode): void {
+  if (currentDataSource !== mode) {
+    currentDataSource = mode;
+    listeners.forEach((fn) => fn(mode));
+  }
+}
+
+export function getDataSourceMode(): DataSourceMode {
+  return currentDataSource;
+}
+
+export function subscribeDataSource(fn: (mode: DataSourceMode) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers || {});
   if (!headers.has("Content-Type") && init?.body) {
@@ -35,17 +60,20 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     typeof window !== "undefined" &&
     (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
 
-  // On static hosts (like Vercel) without a configured remote API URL, serve immediately from the static simulation engine
+  // On static hosts (like Vercel) without a configured remote API URL, use local interactive simulation
   if (!configuredBase && !isLocalHost) {
+    const mode: DataSourceMode = navigator.onLine ? "local-sim" : "offline-cache";
+    setDataSourceMode(mode);
     return (await handleStaticApi(path, { ...init, headers })) as T;
   }
 
   try {
-    const res = await fetch(path, { ...init, headers, credentials: "include" });
+    const targetUrl = configuredBase ? `${configuredBase.replace(/\/$/, "")}${path}` : path;
+    const res = await fetch(targetUrl, { ...init, headers, credentials: "include" });
     const ct = res.headers.get("content-type") || "";
 
-    // SPA rewrite fallback on Vite preview / static hosting returns text/html for /api/*
     if (ct.includes("text/html") || res.status === 404 || res.status === 502 || res.status === 503) {
+      setDataSourceMode(navigator.onLine ? "local-sim" : "offline-cache");
       return (await handleStaticApi(path, { ...init, headers })) as T;
     }
 
@@ -59,9 +87,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       }
       throw new Error(detail);
     }
+
+    setDataSourceMode("production-api");
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof TypeError || (err instanceof Error && err.message.includes("Failed to fetch"))) {
+      setDataSourceMode(navigator.onLine ? "local-sim" : "offline-cache");
       return (await handleStaticApi(path, { ...init, headers })) as T;
     }
     throw err;
@@ -69,6 +100,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 export function getWsTelemetryUrl(siteId: string): string {
+  const configuredWs = import.meta.env.VITE_WS_URL as string | undefined;
+  if (configuredWs) {
+    return `${configuredWs}?site_id=${encodeURIComponent(siteId)}`;
+  }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws/telemetry?site_id=${encodeURIComponent(siteId)}`;
 }

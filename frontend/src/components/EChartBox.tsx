@@ -5,9 +5,15 @@ interface EChartBoxProps {
   option: echarts.EChartsOption;
   className?: string;
   ariaLabel?: string;
+  onChartReady?: (chart: echarts.ECharts | null) => void;
 }
 
-export const EChartBox: React.FC<EChartBoxProps> = ({ option, className = "w-full h-56", ariaLabel }) => {
+export const EChartBox: React.FC<EChartBoxProps> = ({
+  option,
+  className = "w-full h-56",
+  ariaLabel,
+  onChartReady,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
@@ -16,6 +22,7 @@ export const EChartBox: React.FC<EChartBoxProps> = ({ option, className = "w-ful
     if (!el) return;
     const chart = echarts.init(el);
     chartRef.current = chart;
+    onChartReady?.(chart);
 
     const ro = new ResizeObserver(() => {
       chart.resize();
@@ -24,9 +31,11 @@ export const EChartBox: React.FC<EChartBoxProps> = ({ option, className = "w-ful
 
     return () => {
       ro.disconnect();
+      onChartReady?.(null);
       chart.dispose();
       chartRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

@@ -4,6 +4,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useEcoSync } from "../context/EcoSyncContext";
 import type { PowerSnapshot } from "../types/api";
 import type { TwinNodeId } from "./Microgrid3DScene";
+import type { TimeOfDayMode, WeatherCondition } from "./twin/EnvironmentLandscape";
 
 const LazyMicrogrid3DScene = lazy(() =>
   import("./Microgrid3DScene").then((m) => ({ default: m.Microgrid3DScene })),
@@ -38,6 +39,9 @@ interface DigitalTwinStageProps {
   onSelectNode?: (node: TwinNodeId) => void;
 }
 
+const TIME_ORDER: TimeOfDayMode[] = ["night", "day", "sunset", "sunrise"];
+const WEATHER_ORDER: WeatherCondition[] = ["clear", "cloudy", "rain"];
+
 export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   snapshot,
   heightClass = "h-72",
@@ -47,13 +51,22 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   selectedNode: controlledNode,
   onSelectNode: controlledOnSelect,
 }) => {
-  const { activeSiteId, activeSite } = useEcoSync();
+  const { activeSiteId, activeSite, pushToast } = useEcoSync();
   const [internalNode, setInternalNode] = useState<TwinNodeId>("solar");
   const selectedNode = controlledNode ?? internalNode;
   const setSelectedNode = controlledOnSelect ?? setInternalNode;
 
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [nightMode, setNightMode] = useState(true);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDayMode>("night");
+  const [weather, setWeather] = useState<WeatherCondition>("clear");
+  const [transparentWalls, setTransparentWalls] = useState(false);
+  const [exploded, setExploded] = useState(false);
+  const [undergroundCables, setUndergroundCables] = useState(false);
+  const [thermalMode, setThermalMode] = useState(false);
+  const [floorFilter, setFloorFilter] = useState<"all" | "gf" | "ff" | "rf">("all");
+  const [showFlows, setShowFlows] = useState(true);
+  const [tourActive, setTourActive] = useState(false);
+
   const [webglOk, setWebglOk] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showFloatingCard, setShowFloatingCard] = useState(true);
@@ -62,6 +75,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setWebglOk(detectWebGL());
@@ -88,6 +102,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   const battSocPct = snapshot?.battery_soc_pct ?? 78;
   const gridExpKw = snapshot?.grid_export_kw ?? 0.0;
   const gridImpKw = snapshot?.grid_import_kw ?? 0.0;
+  const hasFault = ((snapshot?.total_devices_count ?? 16) - (snapshot?.online_devices_count ?? 14)) > 2;
 
   const nodeMeta: Record<
     TwinNodeId,
@@ -95,7 +110,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   > = {
     solar: {
       title: "Rooftop Solar Array · Inverter A1",
-      status: solarKw > 0.05 ? "Generating · MPPT Locked" : "Standby · Night",
+      status: solarKw > 0.05 ? "Generating · MPPT Locked" : "Standby · Low Irradiance",
       desc: "8x Monocrystalline PV · Tilted 22° Al-Frame · 98.4% Eff.",
       metric: `+${solarKw.toFixed(2)} kW`,
       route: "/solar",
@@ -126,10 +141,10 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
       status: `${snapshot?.online_devices_count ?? 14}/${snapshot?.total_devices_count ?? 16} Nodes Active`,
       desc:
         activeSiteId === "office"
-          ? "3-Storey Glass Corporate Campus · Chillers, Atrium, LED Bays"
+          ? "3-Storey Glass Corporate Campus · Chillers, Server Room, LED Bays"
           : activeSiteId === "microgrid"
-            ? "Community Microgrid Cluster · Shared PV, BESS & EV Fleet"
-            : "2-Storey Luxury Home · HVAC, Appliances, Smart Lighting",
+            ? "Community Microgrid Cluster · Shared PV, BESS, Villas & EV Shuttles"
+            : "2-Storey Luxury Home · Living, Kitchen, Bedroom Fans & Smart Meter",
       metric: `${loadKw.toFixed(2)} kW Load`,
       route: "/devices",
       label: activeSiteId === "office" ? "Orchid" : activeSiteId === "microgrid" ? "Campus" : "House",
@@ -173,6 +188,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
 
   const handleSelectAsset = useCallback(
     (nid: TwinNodeId, shouldFocus = false) => {
+      setTourActive(false);
       setSelectedNode(nid);
       setShowFloatingCard(true);
       if (shouldFocus) {
@@ -183,6 +199,12 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
   );
 
   const handleResetView = () => {
+    setTourActive(false);
+    setExploded(false);
+    setTransparentWalls(false);
+    setUndergroundCables(false);
+    setThermalMode(false);
+    setFloorFilter("all");
     setResetTrigger((n) => n + 1);
   };
 
@@ -199,41 +221,81 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
     }
   };
 
+  const handleCaptureScreenshot = () => {
+    try {
+      const canvas = glCanvasRef.current || stageRef.current?.querySelector("canvas");
+      if (!canvas) {
+        pushToast("Using SVG fallback diagram; PNG canvas capture requires WebGL.", "info");
+        return;
+      }
+      const url = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ecosync-3d-twin-${activeSiteId}-${Date.now()}.png`;
+      a.click();
+      pushToast("Captured 3D Digital Twin snapshot PNG.", "success");
+    } catch {
+      pushToast("Unable to export 3D snapshot.", "error");
+    }
+  };
+
+  // Interactive Animated SVG Diagram Fallback (Merged & upgraded from EcoSync_Upgrade.zip)
   const fallbackView = (
-    <div className={`relative w-full ${heightClass} bg-dark-surface overflow-hidden`}>
-      <img
-        src="/assets/microgrid-twin.png"
-        alt="Interactive isometric 3D energy microgrid twin showing solar panels, battery bank, wind turbine and EV bay"
-        className="w-full h-full object-cover"
-      />
-      {!compact && (
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-          {(["building", "solar", "battery", "wind", "ev", "grid"] as TwinNodeId[]).map((nid) => (
-            <button
-              key={nid}
-              type="button"
-              onClick={() => handleSelectAsset(nid)}
-              className={`px-2.5 py-1 rounded-full text-label-sm backdrop-blur-md border ${
-                selectedNode === nid
-                  ? "bg-dark-primary text-dark-on-primary border-dark-primary"
-                  : "bg-dark-surface/75 text-dark-on-surface border-dark-outline-variant"
-              }`}
-            >
-              {nodeMeta[nid].label}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className={`relative w-full ${heightClass} bg-[#050B14] overflow-hidden flex items-center justify-center p-4`}>
+      <svg viewBox="0 0 820 340" className="w-full h-full max-w-3xl" role="img" aria-label="Interactive EcoSync Energy Flow Map">
+        <defs>
+          <radialGradient id="twinGlow" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#10D99A" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#050B14" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="820" height="340" fill="url(#twinGlow)" rx="12" />
+        {/* Animated Conduits */}
+        {showFlows && (
+          <>
+            <path d="M 180 95 L 400 170" stroke="#10D99A" strokeWidth="3" strokeDasharray="8 6" className="nxflow" />
+            <path d="M 180 245 L 400 170" stroke={battDisKw > 0.05 ? "#9466FF" : "#00D9FF"} strokeWidth="3" strokeDasharray="8 6" className="nxflow" />
+            <path d="M 640 95 L 400 170" stroke="#397BFF" strokeWidth="3" strokeDasharray="8 6" className="nxflow" />
+            <path d="M 400 170 L 640 245" stroke="#FFB547" strokeWidth="3" strokeDasharray="8 6" className="nxflow" />
+          </>
+        )}
+        {/* Interactive Nodes */}
+        {[
+          { id: "solar" as TwinNodeId, x: 70, y: 55, label: "Solar PV", val: `+${solarKw.toFixed(1)} kW`, stroke: "#10D99A" },
+          { id: "battery" as TwinNodeId, x: 70, y: 205, label: `BESS ${Math.round(battSocPct)}%`, val: battChgKw > 0 ? `-${battChgKw.toFixed(1)} kW` : `+${battDisKw.toFixed(1)} kW`, stroke: "#00D9FF" },
+          { id: "building" as TwinNodeId, x: 315, y: 125, label: activeSite?.name || "Smart Bus", val: `${loadKw.toFixed(1)} kW`, stroke: "#397BFF" },
+          { id: "grid" as TwinNodeId, x: 560, y: 55, label: "Utility Grid", val: gridExpKw > 0 ? `-${gridExpKw.toFixed(1)} kW` : `+${gridImpKw.toFixed(1)} kW`, stroke: "#9466FF" },
+          { id: "ev" as TwinNodeId, x: 560, y: 205, label: "EV Charger", val: `${evLoadKw.toFixed(1)} kW`, stroke: "#FFB547" },
+        ].map((n) => (
+          <g key={n.id} onClick={() => handleSelectAsset(n.id)} style={{ cursor: "pointer" }}>
+            <rect
+              x={n.x}
+              y={n.y}
+              width="175"
+              height="74"
+              rx="12"
+              fill="#091321"
+              stroke={selectedNode === n.id ? "#10D99A" : n.stroke}
+              strokeWidth={selectedNode === n.id ? "2.5" : "1.4"}
+            />
+            <text x={n.x + 14} y={n.y + 28} fill="#F4F8FF" fontSize="13" fontWeight="700">
+              {n.label}
+            </text>
+            <text x={n.x + 14} y={n.y + 52} fill={n.stroke} fontSize="14" fontFamily="monospace" fontWeight="700">
+              {n.val}
+            </text>
+          </g>
+        ))}
+      </svg>
     </div>
   );
 
-  // Render live interactive 3D whenever WebGL is available (Overview & Digital Twin)
   const useLive3D = (forceInteractive3D || webglOk) && webglOk;
 
   return (
     <div
       ref={stageRef}
-      className={`relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-dark-surface ${
+      className={`relative rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-[#050B14] ${
         isFullscreen ? "fixed inset-0 z-50 rounded-none flex flex-col" : ""
       }`}
     >
@@ -255,14 +317,27 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                 batteryChargeKw={battChgKw}
                 batteryDischargeKw={battDisKw}
                 batterySocPct={battSocPct}
-                nightMode={nightMode}
+                nightMode={timeOfDay === "night"}
+                timeOfDay={timeOfDay}
+                weather={weather}
+                transparentWalls={transparentWalls}
+                exploded={exploded}
+                undergroundCables={undergroundCables}
+                thermalMode={thermalMode}
+                floorFilter={floorFilter}
+                showFlows={showFlows}
+                tourActive={tourActive}
+                hasFault={hasFault}
                 reducedMotion={reducedMotion}
                 focusTrigger={focusTrigger}
                 resetTrigger={resetTrigger}
                 controlsRef={controlsRef}
+                onCanvasCreated={(canvas) => {
+                  glCanvasRef.current = canvas;
+                }}
               />
 
-              {/* Single Non-Overlapping Overlay Toolbar (Asset Chips + Camera/Day/Fullscreen Controls) */}
+              {/* Single Clean Overlay Controls Bar */}
               {(!compact || showFullControls) && (
                 <div className="absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
                   {!compact ? (
@@ -275,7 +350,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border transition-colors ${
                             selectedNode === nid
                               ? "bg-emerald-green text-on-emerald-green border-emerald-green"
-                              : "bg-[#091121]/85 text-slate-100 border-slate-700 hover:border-emerald-green/60"
+                              : "bg-[#091321]/85 text-slate-100 border-slate-700 hover:border-emerald-green/60"
                           }`}
                         >
                           <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
@@ -293,40 +368,140 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto ml-auto">
                       <button
                         type="button"
-                        onClick={() => setNightMode((v) => !v)}
-                        className="px-2.5 py-1 rounded-full bg-[#091121]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
+                        onClick={() => setTimeOfDay((t) => TIME_ORDER[(TIME_ORDER.indexOf(t) + 1) % TIME_ORDER.length])}
+                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label capitalize hover:border-emerald-green/60"
                       >
-                        {nightMode ? "Night" : "Day"}
+                        Sky: {timeOfDay}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWeather((w) => WEATHER_ORDER[(WEATHER_ORDER.indexOf(w) + 1) % WEATHER_ORDER.length])}
+                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label capitalize hover:border-cyan-accent/60"
+                      >
+                        Weather: {weather}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTransparentWalls((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          transparentWalls
+                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        X-Ray
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExploded((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          exploded
+                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        Explode
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUndergroundCables((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          undergroundCables
+                            ? "bg-cyan-accent/20 border-cyan-accent text-cyan-accent"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        Cables
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setThermalMode((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          thermalMode
+                            ? "bg-amber-warn/20 border-amber-warn text-amber-warn"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        Thermal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowFlows((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          showFlows
+                            ? "bg-emerald-green/20 border-emerald-green text-emerald-green"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        Flows: {showFlows ? "On" : "Off"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTourActive((v) => !v)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-label backdrop-blur-md border ${
+                          tourActive
+                            ? "bg-purple-accent/25 border-purple-accent text-purple-accent"
+                            : "bg-[#091321]/85 border-slate-700 text-slate-100"
+                        }`}
+                      >
+                        {tourActive ? "Stop Tour" : "Tour"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCaptureScreenshot}
+                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
+                      >
+                        PNG
                       </button>
                       <button
                         type="button"
                         onClick={handleResetView}
-                        className="px-2.5 py-1 rounded-full bg-[#091121]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
+                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
                       >
-                        Reset View
+                        Reset
                       </button>
                       <button
                         type="button"
                         onClick={handleToggleFullscreen}
-                        className="px-2.5 py-1 rounded-full bg-[#091121]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
+                        className="px-2.5 py-1 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label hover:border-emerald-green/60"
                       >
-                        {isFullscreen ? "Exit Full" : "Fullscreen"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setReducedMotion((v) => !v)}
-                        className="px-2.5 py-1 rounded-full bg-[#091121]/85 backdrop-blur-md border border-slate-700 text-slate-100 text-[11px] font-label"
-                      >
-                        {reducedMotion ? "Motion: Reduced" : "Motion: Live"}
+                        {isFullscreen ? "Exit" : "Full"}
                       </button>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Compact Floating Asset Inspection Overlay (High-Contrast Solid-Glass Surface) */}
+              {/* Floor Filter Bar + Legend when Full Controls are Visible */}
+              {showFullControls && (
+                <div className="hidden md:flex absolute bottom-3 right-3 z-10 items-center gap-2 rounded-lg bg-[#091321]/90 backdrop-blur-md border border-slate-700/80 px-2.5 py-1.5 text-[10px]">
+                  <span className="text-slate-400">Floor:</span>
+                  {(["all", "gf", "ff", ...(activeSiteId === "office" ? ["rf"] : [])] as ("all" | "gf" | "ff" | "rf")[]).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setFloorFilter(f)}
+                        className={`px-2 py-0.5 rounded uppercase font-label ${
+                          floorFilter === f ? "bg-emerald-green text-on-emerald-green" : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        {f === "all" ? "All" : f === "gf" ? "L1" : f === "ff" ? "L2" : "L3"}
+                      </button>
+                    ),
+                  )}
+                  <span className="text-slate-600">|</span>
+                  <span className="text-[#10D99A]">● Ren</span>
+                  <span className="text-[#00D9FF]">● Chg</span>
+                  <span className="text-[#9466FF]">● Dis</span>
+                  <span className="text-[#397BFF]">● Grid</span>
+                  <span className="text-[#FFB547]">● EV</span>
+                </div>
+              )}
+
+              {/* Compact Floating Asset Inspection Overlay */}
               {!compact && showFullControls && showFloatingCard && (
-                <div className="hidden sm:flex absolute bottom-3 left-3 z-10 max-w-xs w-full rounded-lg bg-[#091121]/95 backdrop-blur-md border border-emerald-green/45 p-3 flex-col gap-2 shadow-2xl">
+                <div className="hidden sm:flex absolute bottom-3 left-3 z-10 max-w-xs w-full rounded-lg bg-[#091321]/95 backdrop-blur-md border border-emerald-green/45 p-3 flex-col gap-2 shadow-2xl">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="material-symbols-outlined text-emerald-green text-[18px] shrink-0" aria-hidden="true">
@@ -372,9 +547,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
       {compact ? (
         <div className="absolute inset-x-0 bottom-0 bg-dark-surface/90 backdrop-blur-md px-gutter-md py-gutter-sm flex items-center justify-between">
           <span className="font-title text-title-md text-dark-on-surface">3D Energy Twin · Live</span>
-          <span className="font-mono text-mono-sm text-cyan-accent tabular-nums">
-            Net {loadKw.toFixed(2)} kW
-          </span>
+          <span className="font-mono text-mono-sm text-cyan-accent tabular-nums">Net {loadKw.toFixed(2)} kW</span>
         </div>
       ) : (
         <div className="bg-dark-surface/95 backdrop-blur-md border-t border-dark-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">

@@ -234,6 +234,14 @@ export const BatteryPage: React.FC = () => {
           <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Max Inverter Rate</span>
           <p className="font-mono text-mono-lg">{activeSite?.battery_max_rate_kw ?? 5.0} kW</p>
         </div>
+        <div className="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container">
+          <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">BMS State of Health & Cycles</span>
+          <p className="font-mono text-mono-md text-emerald-green">97.8% SOH · 312 cycles</p>
+        </div>
+        <div className="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container">
+          <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Rack Thermal Sensor</span>
+          <p className="font-mono text-mono-md text-cyan-accent">28.4°C Nominal</p>
+        </div>
       </div>
     </div>
   );
@@ -247,6 +255,7 @@ export const EvChargingPage: React.FC = () => {
   const [chargerKw, setChargerKw] = useState("4");
   const [currentTime, setCurrentTime] = useState("18:00");
   const [deadline, setDeadline] = useState("06:00");
+  const [solarOnlyMode, setSolarOnlyMode] = useState(false);
   const [evFixtureRes, setEvFixtureRes] = useState<{ verified: boolean; expected: { start_now_inr: number; scheduled_inr: number; saving_inr: number; flat_tariff_saving_inr: number } } | null>(null);
 
   const planQuery = useQuery({
@@ -343,6 +352,17 @@ export const EvChargingPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setSolarOnlyMode((v) => !v)}
+              className={`px-3 py-1.5 rounded-full text-label-sm border ${
+                solarOnlyMode
+                  ? "bg-emerald-green text-on-emerald-green border-emerald-green"
+                  : "border-slate-600 text-slate-300"
+              }`}
+            >
+              {solarOnlyMode ? "Solar-Only Mode: ON" : "Solar-Only Mode: OFF"}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setTargetKwh("12");
                 setChargerKw("4");
@@ -409,6 +429,11 @@ export const EvChargingPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{p?.reason}</p>
+          {solarOnlyMode && (
+            <div className="p-2.5 rounded-lg bg-emerald-green/15 border border-emerald-green/40 text-xs text-emerald-green font-mono">
+              Solar-Only Mode Active: Charging pauses automatically when rooftop PV surplus falls below {chargerKw} kW.
+            </div>
+          )}
           <button
             type="button"
             disabled={!p?.feasible || approveMut.isPending}

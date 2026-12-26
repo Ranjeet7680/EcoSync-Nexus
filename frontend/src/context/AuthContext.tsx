@@ -1,6 +1,12 @@
-import React, { createContext, useCallback, useContext } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, setSessionToken } from "../lib/api";
+import {
+  isFirebaseConfigured,
+  signOutFirebase,
+  subscribeFirebaseAuth,
+  type FirebaseUserSummary,
+} from "../lib/firebase";
 
 export interface AuthUser {
   id: string;
@@ -8,6 +14,8 @@ export interface AuthUser {
   email: string;
   role: string;
   is_verified: boolean;
+  photoURL?: string | null;
+  provider?: string;
 }
 
 export interface AuthSessionItem {
@@ -28,6 +36,8 @@ interface AuthMeResponse {
 interface AuthContextValue {
   authenticated: boolean;
   user: AuthUser | null;
+  firebaseUser: FirebaseUserSummary | null;
+  firebaseReady: boolean;
   sessions: AuthSessionItem[];
   isLoading: boolean;
   applyAuthSession: (token: string) => Promise<void>;
@@ -40,6 +50,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const qc = useQueryClient();
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUserSummary | null>(null);
+
+  useEffect(() => {
+    return subscribeFirebaseAuth((fbUser) => {
+      setFirebaseUser(fbUser);
+    });
+  }, []);
 
   const meQuery = useQuery({
     queryKey: ["auth-me"],
@@ -56,12 +73,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(async () => {
+    await signOutFirebase();
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
     } catch {
       // ignore if already logged out
     }
     setSessionToken(null);
+    setFirebaseUser(null);
     await qc.invalidateQueries({ queryKey: ["auth-me"] });
   }, [qc]);
 
@@ -77,11 +96,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     qc.invalidateQueries({ queryKey: ["auth-me"] });
   }, [qc]);
 
+  const apiUser = meQuery.data?.user || null;
+  const resolvedUser: AuthUser | null = firebaseUser
+    ? {
+        id: firebaseUser.uid,
+        full_name: firebaseUser.full_name,
+        email: firebaseUser.email,
+        role: apiUser?.role || "admin",
+        is_verified: Boolean(firebaseUser.emailVerified),
+        photoURL: firebaseUser.photoURL,
+        provider: firebaseUser.provider || "firebase",
+      }
+    : apiUser;
+
+  const isAuthenticated = Boolean(firebaseUser || meQuery.data?.authenticated);
+
   return (
     <AuthContext.Provider
       value={{
-        authenticated: Boolean(meQuery.data?.authenticated),
-        user: meQuery.data?.user || null,
+        authenticated: isAuthenticated,
+        user: resolvedUser,
+        firebaseUser,
+        firebaseReady: isFirebaseConfigured,
         sessions: meQuery.data?.sessions || [],
         isLoading: meQuery.isLoading,
         applyAuthSession,

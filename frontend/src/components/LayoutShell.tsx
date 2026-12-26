@@ -1,9 +1,12 @@
-import React, { useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import { useEcoSync } from "../context/EcoSyncContext";
+import { loadStreakState } from "../lib/gamificationEngine";
 import { ALL_ROUTES, DESKTOP_RAIL_PRIMARY } from "../lib/routes";
+import { GuidedDemoOverlay } from "./GuidedDemoOverlay";
+import { NexusCopilotFloat } from "./NexusCopilotFloat";
 
 interface LayoutShellProps {
   title?: string;
@@ -11,11 +14,72 @@ interface LayoutShellProps {
   children: React.ReactNode;
 }
 
+const DATA_SOURCE_LABELS: Record<string, { label: string; dot: string }> = {
+  "production-api": { label: "Production API", dot: "bg-emerald-green" },
+  websocket: { label: "WebSocket Live", dot: "bg-cyan-accent" },
+  "local-sim": { label: "Local Interactive Sim", dot: "bg-emerald-green" },
+  "bundled-json": { label: "Bundled JSON", dot: "bg-warning" },
+  "offline-cache": { label: "Offline Cache", dot: "bg-warning" },
+};
+
 export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, children }) => {
-  const { activeSiteId, activeSite, snapshot, theme, mode, isPreviewFallback, setActiveSite, toggleTheme, setMode } = useEcoSync();
+  const {
+    appState,
+    activeSiteId,
+    activeSite,
+    sites,
+    snapshot,
+    themePreference,
+    density,
+    sidebarCollapsed,
+    dataSource,
+    mode,
+    setActiveSite,
+    toggleTheme,
+    toggleDensity,
+    toggleSidebar,
+    setGuidedDemoOpen,
+    setMode,
+  } = useEcoSync();
   const { authenticated, user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const toggleDashboardFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore unsupported
+    }
+  };
 
   const currentMeta = ALL_ROUTES.find((r) => location.pathname === r.path);
   const heading = title || (location.pathname === "/overview" ? "Command Overview" : currentMeta?.label || "EcoSync Nexus");
@@ -27,7 +91,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
 
   const envTabs = [
     { id: "home", label: "Smart Home", mobileLabel: "Home", icon: "home" },
-    { id: "office", label: "Commercial", mobileLabel: "Commercial", icon: "apartment" },
+    { id: "office", label: "Orchid Offices", mobileLabel: "Commercial", icon: "apartment" },
     { id: "microgrid", label: "Microgrid", mobileLabel: "Microgrid", icon: "hub" },
   ];
 
@@ -39,35 +103,83 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
     { key: "account", heading: "Admin & Account" },
   ] as const;
 
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchedRoutes = ALL_ROUTES.filter(
+      (r) => !q || r.label.toLowerCase().includes(q) || r.path.toLowerCase().includes(q),
+    ).slice(0, 10);
+    const matchedSites = sites.filter((s) => !q || s.name.toLowerCase().includes(q) || s.id.includes(q));
+    return { matchedRoutes, matchedSites };
+  }, [searchQuery, sites]);
+
+  const dsMeta = DATA_SOURCE_LABELS[dataSource] || DATA_SOURCE_LABELS["local-sim"];
+  const themeIcon = themePreference === "auto" ? "contrast" : themePreference === "dark" ? "light_mode" : "dark_mode";
+  const avatarUrl = appState?.profile_json?.avatar_url || user?.photoURL || "";
+  const streakSummary = loadStreakState(user?.email || user?.id || "demo");
+
   return (
     <div className="min-h-screen flex bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
-      {/* Persistent Desktop Left Navigation Rail (Matches Stitch 240px Rail) */}
-      <aside className="hidden lg:flex w-60 shrink-0 min-h-screen sticky top-0 max-h-screen overflow-y-auto border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex-col justify-between p-gutter-md">
-        <div className="flex flex-col gap-gutter-lg">
-          <Link
-            to="/overview"
-            className="flex items-center gap-gutter-sm p-gutter-xs rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
-          >
-            <div className="rounded-md bg-light-surface-container-low px-2 py-1 border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
-              <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-8 w-auto object-contain" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-tight truncate">
-                EcoSync Nexus
+      {/* Persistent Collapsible Desktop Left Navigation Rail */}
+      <aside
+        className={`hidden lg:flex shrink-0 min-h-screen sticky top-0 max-h-screen overflow-y-auto border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex-col justify-between p-gutter-md transition-all duration-200 ${
+          sidebarCollapsed ? "w-20" : "w-60"
+        }`}
+      >
+        <div className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to="/overview"
+              className="flex items-center gap-gutter-sm p-gutter-xs rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary min-w-0"
+            >
+              <div className="rounded-md bg-light-surface-container-low px-1.5 py-1 border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+                <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-7 w-auto object-contain" />
+              </div>
+              {!sidebarCollapsed && (
+                <div className="flex flex-col min-w-0">
+                  <span className="font-headline text-title-md leading-tight truncate">EcoSync Nexus</span>
+                  <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Energy OS v5.0
+                  </span>
+                </div>
+              )}
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                {sidebarCollapsed ? "chevron_right" : "chevron_left"}
               </span>
-              <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Energy OS v4.2
+            </button>
+          </div>
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-emerald-green/50"
+            >
+              <span className="flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px]">search</span>
+                <span>Quick Search</span>
               </span>
-            </div>
-          </Link>
+              <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high">
+                Ctrl+K
+              </kbd>
+            </button>
+          )}
 
           <nav aria-label="Primary desktop navigation" className="flex flex-col gap-1">
             {DESKTOP_RAIL_PRIMARY.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
+                title={sidebarCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full font-label text-label-md transition-colors duration-state-change ${
+                  `relative flex items-center ${sidebarCollapsed ? "justify-center px-2" : "gap-gutter-sm px-gutter-md"} py-2.5 rounded-full font-label text-label-md transition-all duration-state-change ${
                     isActive
                       ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
                       : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface"
@@ -82,7 +194,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                     >
                       {item.icon}
                     </span>
-                    <span>{item.label}</span>
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </>
                 )}
               </NavLink>
@@ -91,98 +203,103 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="mt-1 flex items-center justify-between gap-gutter-sm px-gutter-md py-2.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant"
+              title={sidebarCollapsed ? "All 35 Modules" : undefined}
+              className={`mt-1 flex items-center ${sidebarCollapsed ? "justify-center px-2" : "justify-between px-gutter-md"} gap-gutter-sm py-2.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant`}
             >
               <span className="flex items-center gap-gutter-sm">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   apps
                 </span>
-                <span>All 31 Modules</span>
+                {!sidebarCollapsed && <span>All Modules</span>}
               </span>
-              <span className="font-mono text-mono-sm text-emerald-green">31</span>
+              {!sidebarCollapsed && <span className="font-mono text-mono-sm text-emerald-green">{ALL_ROUTES.length}</span>}
             </button>
           </nav>
         </div>
 
-        <div className="flex flex-col gap-2 mt-4">
-          <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between gap-gutter-xs">
-              <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                Grid Sync Active
-              </span>
-              <span
-                role="status"
-                aria-label="Grid sync active"
-                className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-green"
-              />
+        {!sidebarCollapsed && (
+          <div className="flex flex-col gap-2 mt-4">
+            <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-sm">Grid Sync Active</span>
+                <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-green animate-pulse" aria-hidden="true" />
+              </div>
+              <p className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Intelligent Energy. Connected Everywhere.
+              </p>
             </div>
-            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Intelligent Energy. Connected Everywhere.
-            </p>
-          </div>
 
-          <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-label text-label-sm truncate">
-                {authenticated && user ? user.full_name : "Demo Guest"}
-              </span>
-              <span className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${authenticated ? "bg-emerald-green/15 text-emerald-green" : "bg-sky-blue/15 text-sky-blue"}`}>
-                {authenticated ? "Signed In" : "Demo"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Link
-                to="/welcome"
-                className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-emerald-green/50"
-              >
-                Landing
-              </Link>
-              {authenticated ? (
-                <Link
-                  to="/logout"
-                  className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10"
-                >
-                  Logout
+            <div className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <Link to="/profile" className="flex items-center gap-2 min-w-0">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt="Operator DP" className="w-7 h-7 rounded-full object-cover border border-emerald-green/60 shrink-0" />
+                  ) : (
+                    <span className="w-7 h-7 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center shrink-0">
+                      {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="font-label text-label-sm truncate hover:text-emerald-green">
+                    {authenticated && user ? user.full_name : "Demo Guest"}
+                  </span>
                 </Link>
-              ) : (
+                <span className={`text-[11px] font-mono px-2 py-0.5 rounded-full shrink-0 ${authenticated ? "bg-emerald-green/15 text-emerald-green" : "bg-sky-blue/15 text-sky-blue"}`}>
+                  {authenticated ? "Firebase" : "Demo"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <Link
-                  to="/login"
-                  className="flex-1 text-center px-2.5 py-1.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm"
+                  to="/welcome"
+                  className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-emerald-green/50"
                 >
-                  Sign In
+                  Landing
                 </Link>
-              )}
+                {authenticated ? (
+                  <Link
+                    to="/logout"
+                    className="flex-1 text-center px-2.5 py-1.5 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10"
+                  >
+                    Logout
+                  </Link>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="flex-1 text-center px-2.5 py-1.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm"
+                  >
+                    Sign In
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </aside>
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-0">
         {/* Desktop Sticky Header */}
-        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin py-gutter-md flex-wrap items-center justify-between gap-gutter-md">
+        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin py-gutter-md flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-md">
             <div>
-              <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                {heading}
-              </h1>
+              <h1 className="font-headline text-headline-md">{heading}</h1>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {sub}
               </p>
             </div>
             <span
               role="status"
+              title="Active telemetry source"
               className="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
+              <span className={`w-1.5 h-1.5 rounded-full ${dsMeta.dot}`} aria-hidden="true" />
               <span>
-                Demonstration Data
-                {isPreviewFallback ? " · Static JSON Preview" : mode === "reference" ? " · Reference" : ""}
+                {dsMeta.label}
+                {mode === "reference" ? " · Reference" : ""}
               </span>
             </span>
           </div>
 
-          <div className="flex items-center gap-gutter-sm">
+          <div className="flex items-center gap-2 flex-wrap">
             <div
               role="tablist"
               aria-label="Environment switcher"
@@ -197,14 +314,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveSite(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm transition-colors duration-state-change ${
                       active
                         ? "bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface"
                         : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
                     }`}
                   >
                     <span
-                      className={`material-symbols-outlined text-[16px] ${
+                      className={`material-symbols-outlined text-[15px] ${
                         active ? "text-light-primary dark:text-dark-primary" : ""
                       }`}
                       aria-hidden="true"
@@ -217,12 +334,45 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
               })}
             </div>
 
+            <button
+              type="button"
+              onClick={() => setGuidedDemoOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-cyan-accent/15 border border-cyan-accent/40 text-cyan-accent font-label text-label-sm hover:bg-cyan-accent/25 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">play_circle</span>
+              <span>Start Guided Demo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleDensity}
+              aria-label="Toggle compact or comfortable density"
+              title={`Density: ${density}`}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {density === "compact" ? "density_small" : "density_medium"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleDashboardFullscreen()}
+              aria-label="Toggle fullscreen dashboard"
+              title="Fullscreen mode"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {isFullscreen ? "fullscreen_exit" : "fullscreen"}
+              </span>
+            </button>
+
             <Link
               to="/notifications"
               aria-label="Notifications"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 notifications
               </span>
             </Link>
@@ -230,70 +380,95 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle light and dark theme"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              aria-label={`Theme mode (${themePreference})`}
+              title={`Theme: ${themePreference.toUpperCase()}`}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                {theme === "dark" ? "light_mode" : "dark_mode"}
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {themeIcon}
               </span>
             </button>
+
+            <Link
+              to="/badges"
+              title="Daily Streak & 50 Achievement Badges"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs hover:bg-amber-warn/25"
+            >
+              <span aria-hidden="true">🔥</span>
+              <span>{streakSummary.currentStreak}d</span>
+            </Link>
+
+            <Link
+              to="/profile"
+              title="Operator Profile & AI DP"
+              className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Profile Avatar" className="w-7 h-7 rounded-full object-cover" />
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center">
+                  {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="text-xs font-label max-w-[90px] truncate">{user?.full_name || "Profile"}</span>
+            </Link>
 
             {authenticated ? (
               <Link
                 to="/logout"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-rose-alert/40 text-rose-alert font-label text-label-sm hover:bg-rose-alert/10 whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
                 <span>Logout</span>
               </Link>
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm hover:brightness-110 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm hover:brightness-110 whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">login</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">login</span>
                 <span>Sign In</span>
               </Link>
             )}
           </div>
         </header>
 
-        {/* Mobile Sticky Compact Header (Matches Stitch Mobile Home) */}
+        {/* Mobile Sticky Compact Header */}
         <header className="flex lg:hidden sticky top-0 z-20 backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm items-center justify-between gap-gutter-sm">
           <Link to="/overview" className="flex items-center gap-gutter-sm min-w-0">
             <div className="rounded-md bg-light-surface-container-low px-2 py-1 border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
               <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-7 w-auto object-contain" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-tight truncate">
-                EcoSync Nexus
-              </span>
-              <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">
-                Demonstration Data
-              </span>
+              <span className="font-headline text-title-md leading-tight truncate">EcoSync Nexus</span>
+              <span className="font-label text-[11px] text-light-primary dark:text-dark-primary">{dsMeta.label}</span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Open quick search"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+            >
+              <span className="material-symbols-outlined text-[18px]">search</span>
+            </button>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open all modules menu"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                menu
-              </span>
+              <span className="material-symbols-outlined text-[18px]">menu</span>
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle light and dark theme"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant"
+              aria-label="Toggle theme"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                {theme === "dark" ? "light_mode" : "dark_mode"}
-              </span>
+              <span className="material-symbols-outlined text-[18px]">{themeIcon}</span>
             </button>
           </div>
         </header>
@@ -320,12 +495,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                       : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   }`}
                 >
-                  <span
-                    className={`material-symbols-outlined text-[15px] ${
-                      active ? "text-light-primary dark:text-dark-primary" : ""
-                    }`}
-                    aria-hidden="true"
-                  >
+                  <span className={`material-symbols-outlined text-[15px] ${active ? "text-light-primary dark:text-dark-primary" : ""}`} aria-hidden="true">
                     {tab.icon}
                   </span>
                   <span className="truncate">{tab.mobileLabel}</span>
@@ -341,7 +511,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
         </main>
       </div>
 
-      {/* Mobile Fixed 5-Tab Bottom Navigation Dock (Matches Stitch Mobile Home) */}
+      {/* Mobile Fixed 5-Tab Bottom Navigation Dock */}
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur-md bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/90 border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm pt-2 pb-safe grid grid-cols-5 gap-1"
@@ -366,10 +536,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
           >
             {({ isActive }) => (
               <>
-                <span
-                  className={`material-symbols-outlined text-[22px] ${isActive ? "icon-filled" : ""}`}
-                  aria-hidden="true"
-                >
+                <span className={`material-symbols-outlined text-[22px] ${isActive ? "icon-filled" : ""}`} aria-hidden="true">
                   {tab.icon}
                 </span>
                 <span className="font-label text-label-sm">{tab.label}</span>
@@ -379,7 +546,96 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
         ))}
       </nav>
 
-      {/* All 31 Modules Slide-Over Drawer */}
+      {/* Ctrl+K Global Search Palette */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 bg-black/65 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Global command search"
+            onClick={() => setSearchOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, y: -10 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.96, y: -10 }}
+              className="w-full max-w-xl rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 px-4 py-3 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <span className="material-symbols-outlined text-emerald-green">search</span>
+                <input
+                  autoFocus
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Jump to module, simulator, site, or action..."
+                  className="flex-1 bg-transparent text-body-md focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  className="text-label-sm font-mono px-2 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container"
+                >
+                  ESC
+                </button>
+              </div>
+              <div className="max-h-96 overflow-y-auto p-3 flex flex-col gap-3">
+                {searchResults.matchedSites.length > 0 && (
+                  <div>
+                    <p className="px-2 pb-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Sites
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      {searchResults.matchedSites.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            void setActiveSite(s.id);
+                            setSearchOpen(false);
+                          }}
+                          className="text-left px-3 py-2 rounded-lg bg-light-surface-container dark:bg-dark-surface-container hover:border-emerald-green/50 border border-transparent text-body-sm"
+                        >
+                          Switch → {s.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="px-2 pb-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Modules ({searchResults.matchedRoutes.length})
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {searchResults.matchedRoutes.map((r) => (
+                      <button
+                        key={r.path}
+                        type="button"
+                        onClick={() => {
+                          navigate(r.path);
+                          setSearchOpen(false);
+                        }}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-light-surface-container dark:bg-dark-surface-container hover:border-emerald-green/60 border border-transparent text-left text-body-sm"
+                      >
+                        <span className="material-symbols-outlined text-[18px] text-emerald-green">{r.icon}</span>
+                        <span className="truncate font-medium">{r.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* All Modules Slide-Over Drawer */}
       <AnimatePresence>
         {drawerOpen && (
           <motion.div
@@ -401,114 +657,138 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
               className="w-full max-w-md h-full overflow-y-auto bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-6 flex flex-col gap-5"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-headline text-headline-sm">All EcoSync Nexus Modules</h2>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  31 connected views · Active site: {activeSite?.name || activeSiteId}
-                </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-headline text-headline-sm">All EcoSync Nexus Modules</h2>
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {ALL_ROUTES.length} connected views · Active site: {activeSite?.name || activeSiteId}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close modules drawer"
+                  className="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center"
+                >
+                  <span className="material-symbols-outlined text-[20px]">close</span>
+                </button>
               </div>
+
               <button
                 type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close modules drawer"
-                className="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setGuidedDemoOpen(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full bg-cyan-accent/15 border border-cyan-accent/40 text-cyan-accent font-label text-label-md"
               >
-                <span className="material-symbols-outlined text-[20px]">close</span>
+                <span className="material-symbols-outlined text-[18px]">play_circle</span>
+                <span>Start Guided Demo (3m Tour)</span>
               </button>
-            </div>
 
-            <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container">
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-sm truncate">
-                  {authenticated && user ? `${user.full_name} (${user.email})` : "Exploring Demo Mode"}
-                </span>
-                <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {authenticated ? "Authenticated session active" : "Optional account sign-in"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Link
-                  to="/welcome"
-                  onClick={() => setDrawerOpen(false)}
-                  className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm"
-                >
-                  Welcome
-                </Link>
-                {authenticated ? (
-                  <Link
-                    to="/logout"
-                    onClick={() => setDrawerOpen(false)}
-                    className="px-3 py-1.5 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm"
-                  >
-                    Logout
+              <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container">
+                <div className="flex flex-col min-w-0">
+                  <span className="font-label text-label-sm truncate">
+                    {authenticated && user ? `${user.full_name} (${user.email})` : "Exploring Demo Mode"}
+                  </span>
+                  <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {authenticated ? "Authenticated session active" : "Optional account sign-in"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Link to="/welcome" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">
+                    Welcome
                   </Link>
-                ) : (
                   <Link
-                    to="/login"
-                    onClick={() => setDrawerOpen(false)}
-                    className="px-3 py-1.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm"
-                  >
-                    Sign In
-                  </Link>
-                )}
-              </div>
-            </div>
+              to="/badges"
+              title="Daily Streak & 50 Achievement Badges"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs hover:bg-amber-warn/25"
+            >
+              <span aria-hidden="true">🔥</span>
+              <span>{streakSummary.currentStreak}d</span>
+            </Link>
 
-            <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container">
-              <span className="font-label text-label-sm">Simulation Mode</span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setMode("live")}
-                  className={`px-3 py-1 rounded-full text-label-sm ${
-                    mode === "live" ? "bg-emerald-green text-on-emerald-green" : "text-dark-on-surface-variant"
-                  }`}
-                >
-                  Live
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("reference")}
-                  className={`px-3 py-1 rounded-full text-label-sm ${
-                    mode === "reference" ? "bg-emerald-green text-on-emerald-green" : "text-dark-on-surface-variant"
-                  }`}
-                >
-                  Reference
-                </button>
-              </div>
-            </div>
+            <Link
+              to="/profile"
+              title="Operator Profile & AI DP"
+              className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Profile Avatar" className="w-7 h-7 rounded-full object-cover" />
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center">
+                  {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="text-xs font-label max-w-[90px] truncate">{user?.full_name || "Profile"}</span>
+            </Link>
 
-            {groupedRoutes.map((grp) => (
-              <div key={grp.key} className="flex flex-col gap-2">
-                <h3 className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {grp.heading}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {ALL_ROUTES.filter((r) => r.group === grp.key).map((route) => (
-                    <Link
-                      key={route.path}
-                      to={route.path}
-                      onClick={() => setDrawerOpen(false)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-label-md border ${
-                        location.pathname === route.path
-                          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-emerald-green/40"
-                          : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/40"
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {route.icon}
-                      </span>
-                      <span className="truncate">{route.label}</span>
+            {authenticated ? (
+                    <Link to="/logout" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm">
+                      Logout
                     </Link>
-                  ))}
+                  ) : (
+                    <Link to="/login" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm">
+                      Sign In
+                    </Link>
+                  )}
                 </div>
               </div>
-            ))}
+
+              <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container">
+                <span className="font-label text-label-sm">Simulation Mode</span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMode("live")}
+                    className={`px-3 py-1 rounded-full text-label-sm ${mode === "live" ? "bg-emerald-green text-on-emerald-green" : "text-dark-on-surface-variant"}`}
+                  >
+                    Live
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("reference")}
+                    className={`px-3 py-1 rounded-full text-label-sm ${mode === "reference" ? "bg-emerald-green text-on-emerald-green" : "text-dark-on-surface-variant"}`}
+                  >
+                    Reference
+                  </button>
+                </div>
+              </div>
+
+              {groupedRoutes.map((grp) => (
+                <div key={grp.key} className="flex flex-col gap-2">
+                  <h3 className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {grp.heading}
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {ALL_ROUTES.filter((r) => r.group === grp.key).map((route) => (
+                      <Link
+                        key={route.path}
+                        to={route.path}
+                        onClick={() => setDrawerOpen(false)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-label-md border ${
+                          location.pathname === route.path
+                            ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-emerald-green/40"
+                            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/40"
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                          {route.icon}
+                        </span>
+                        <span className="truncate">{route.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Floating Nexus AI Copilot & 3-Minute Guided Hackathon Presentation */}
+      <NexusCopilotFloat />
+      <GuidedDemoOverlay />
     </div>
   );
 };

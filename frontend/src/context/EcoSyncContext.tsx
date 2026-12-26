@@ -1,6 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, getWsTelemetryUrl, setApiRole } from "../lib/api";
+import {
+  apiFetch,
+  getDataSourceMode,
+  getWsTelemetryUrl,
+  setApiRole,
+  setDataSourceMode,
+  subscribeDataSource,
+  type DataSourceMode,
+} from "../lib/api";
 import type { AppStateData, PowerSnapshot, SiteItem } from "../types/api";
 
 interface ToastItem {
@@ -73,6 +81,9 @@ export interface DemoJsonRoot {
   sites: DemoJsonSite[];
 }
 
+export type ThemePreference = "dark" | "light" | "auto";
+export type DensityMode = "comfortable" | "compact";
+
 interface EcoSyncContextValue {
   appState: AppStateData | undefined;
   sites: SiteItem[];
@@ -80,12 +91,22 @@ interface EcoSyncContextValue {
   activeSite: SiteItem | undefined;
   snapshot: PowerSnapshot | undefined;
   theme: "dark" | "light";
+  themePreference: ThemePreference;
+  density: DensityMode;
+  sidebarCollapsed: boolean;
+  dataSource: DataSourceMode;
+  guidedDemoOpen: boolean;
   language: "en" | "hi";
   mode: "live" | "reference";
   isPreviewFallback: boolean;
   demoJson: DemoJsonRoot | undefined;
+  lastUpdatedUtc: string;
   setActiveSite: (siteId: string) => Promise<void>;
   toggleTheme: () => Promise<void>;
+  setThemePreference: (pref: ThemePreference) => Promise<void>;
+  toggleDensity: () => void;
+  toggleSidebar: () => void;
+  setGuidedDemoOpen: (open: boolean) => void;
   setLanguage: (lang: "en" | "hi") => Promise<void>;
   setMode: (mode: "live" | "reference") => Promise<void>;
   updateState: (patch: Partial<AppStateData>) => Promise<void>;
@@ -105,7 +126,32 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const qc = useQueryClient();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [previewSiteId, setPreviewSiteId] = useState<string>("microgrid");
-  const [previewTheme, setPreviewTheme] = useState<"dark" | "light">("dark");
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(
+    () => (localStorage.getItem("ecosync-theme-pref") as ThemePreference) || "dark",
+  );
+  const [systemDark, setSystemDark] = useState<boolean>(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const [density, setDensity] = useState<DensityMode>(
+    () => (localStorage.getItem("ecosync-density") as DensityMode) || "comfortable",
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    () => localStorage.getItem("ecosync-sidebar-collapsed") === "true",
+  );
+  const [dataSource, setDataSource] = useState<DataSourceMode>(() => getDataSourceMode());
+  const [guidedDemoOpen, setGuidedDemoOpen] = useState(false);
+  const [lastUpdatedUtc, setLastUpdatedUtc] = useState<string>(() => new Date().toISOString());
+
+  useEffect(() => {
+    const unsub = subscribeDataSource(setDataSource);
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSys = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onSys);
+    return () => {
+      unsub();
+      mq.removeEventListener("change", onSys);
+    };
+  }, []);
 
   const pushToast = useCallback((message: string, tone: "success" | "error" | "info" = "info") => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -118,25 +164,25 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const stateQuery = useQuery({
     queryKey: ["app-state"],
     queryFn: () => apiFetch<AppStateData>("/api/state"),
-    retry: 0,
+    retry: 1,
   });
 
   const sitesQuery = useQuery({
     queryKey: ["sites"],
     queryFn: () => apiFetch<SiteItem[]>("/api/sites"),
-    retry: 0,
+    retry: 1,
   });
 
-  // Static JSON preview fallback only when backend is unavailable
   const isPreviewFallback = stateQuery.isError || sitesQuery.isError;
   const demoJsonQuery = useQuery({
     queryKey: ["static-demo-json"],
     queryFn: async () => {
       const r = await fetch("/data/demo/EcoSync_Nexus_Demo.json");
       if (!r.ok) throw new Error("Failed to load static demo JSON");
+      setDataSourceMode("bundled-json");
       return (await r.json()) as DemoJsonRoot;
     },
-    enabled: isPreviewFallback,
+    staleTime: 60_000,
   });
 
   const [bootOverride] = useState(() => {
@@ -175,9 +221,14 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const activeSiteId = isPreviewFallback
     ? bootOverride.site || previewSiteId
     : bootOverride.site || stateQuery.data?.active_site_id || normalizeSiteId(localStorage.getItem("ecosync-active-site")) || "microgrid";
-  const theme = isPreviewFallback
-    ? previewTheme
-    : stateQuery.data?.theme || (localStorage.getItem("ecosync-theme") as "dark" | "light") || "dark";
+
+  const theme: "dark" | "light" =
+    themePreference === "auto"
+      ? systemDark
+        ? "dark"
+        : "light"
+      : themePreference;
+
   const language = stateQuery.data?.language || "en";
   const mode = bootOverride.mode || stateQuery.data?.mode || "live";
 
@@ -195,13 +246,23 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
       root.classList.remove("dark");
     }
     localStorage.setItem("ecosync-theme", theme);
-  }, [theme]);
+    localStorage.setItem("ecosync-theme-pref", themePreference);
+  }, [theme, themePreference]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("density-compact", density === "compact");
+    localStorage.setItem("ecosync-density", density);
+  }, [density]);
 
   const snapshotQuery = useQuery({
     queryKey: ["snapshot", activeSiteId, mode, stateQuery.data?.display_currency],
-    queryFn: () => apiFetch<PowerSnapshot>(`/api/sites/${activeSiteId}/snapshot`),
+    queryFn: async () => {
+      const snap = await apiFetch<PowerSnapshot>(`/api/sites/${activeSiteId}/snapshot`);
+      setLastUpdatedUtc(new Date().toISOString());
+      return snap;
+    },
     enabled: Boolean(activeSiteId) && !isPreviewFallback,
-    retry: 0,
+    retry: 1,
   });
 
   useEffect(() => {
@@ -217,6 +278,8 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
         try {
           const snap = JSON.parse(evt.data) as PowerSnapshot;
           if (snap.site_id === activeSiteId) {
+            setDataSourceMode("websocket");
+            setLastUpdatedUtc(new Date().toISOString());
             qc.setQueryData(["snapshot", activeSiteId, mode, stateQuery.data?.display_currency], snap);
           }
         } catch {
@@ -235,7 +298,7 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (patch: Partial<AppStateData>) => {
       if (isPreviewFallback) {
         if (patch.active_site_id) setPreviewSiteId(patch.active_site_id);
-        if (patch.theme) setPreviewTheme(patch.theme);
+        if (patch.theme) setThemePreferenceState(patch.theme);
         return;
       }
       await apiFetch<AppStateData>("/api/state", {
@@ -257,17 +320,39 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateState],
   );
 
+  const setThemePreference = useCallback(
+    async (pref: ThemePreference) => {
+      setThemePreferenceState(pref);
+      const resolved = pref === "auto" ? (systemDark ? "dark" : "light") : pref;
+      await updateState({ theme: resolved });
+    },
+    [systemDark, updateState],
+  );
+
   const toggleTheme = useCallback(async () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setPreviewTheme(next);
-    await updateState({ theme: next });
-  }, [theme, updateState]);
+    const next: ThemePreference = themePreference === "dark" ? "light" : themePreference === "light" ? "auto" : "dark";
+    await setThemePreference(next);
+  }, [themePreference, setThemePreference]);
+
+  const toggleDensity = useCallback(() => {
+    setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"));
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem("ecosync-sidebar-collapsed", String(next));
+      return next;
+    });
+  }, []);
 
   const setLanguage = useCallback(async (lang: "en" | "hi") => updateState({ language: lang }), [updateState]);
   const setMode = useCallback(async (nextMode: "live" | "reference") => updateState({ mode: nextMode }), [updateState]);
-  const refreshAll = useCallback(() => qc.invalidateQueries(), [qc]);
+  const refreshAll = useCallback(() => {
+    setLastUpdatedUtc(new Date().toISOString());
+    qc.invalidateQueries();
+  }, [qc]);
 
-  // Build static preview SiteItem & PowerSnapshot when backend is offline
   const previewSites: SiteItem[] = (demoJsonQuery.data?.sites || []).map((s) => ({
     id: s.site_id,
     name: s.site_name,
@@ -295,20 +380,13 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
       solar_kw: s.snapshot.solar_kw,
       wind_kw: 0,
       wind_speed_ms: 5.4,
-      ev_load_kw: Number(
-        s.devices
-          .filter((d) => d.role === "ev" && d.online)
-          .reduce((acc, d) => acc + Math.max(0, d.snapshot_kw), 0)
-          .toFixed(2),
-      ),
+      ev_load_kw: 0,
       building_load_kw: s.snapshot.load_kw,
       battery_charge_kw: s.snapshot.battery_charge_kw,
       battery_discharge_kw: s.snapshot.battery_discharge_kw,
       grid_import_kw: s.snapshot.grid_import_kw,
       grid_export_kw: s.snapshot.grid_export_kw,
-      conversion_loss_kw: Number(
-        (s.snapshot.battery_charge_kw * 0.05 + s.snapshot.battery_discharge_kw * (1 / 0.95 - 1)).toFixed(3),
-      ),
+      conversion_loss_kw: 0,
       power_balance_error_kw: 0,
       battery_soc_pct: s.snapshot.battery_soc_pct,
       battery_stored_kwh: Number(((s.snapshot.battery_soc_pct / 100) * s.battery_capacity_kwh).toFixed(2)),
@@ -338,12 +416,22 @@ export const EcoSyncProvider: React.FC<{ children: React.ReactNode }> = ({ child
         activeSite,
         snapshot,
         theme,
+        themePreference,
+        density,
+        sidebarCollapsed,
+        dataSource,
+        guidedDemoOpen,
         language,
         mode,
         isPreviewFallback,
         demoJson: demoJsonQuery.data,
+        lastUpdatedUtc,
         setActiveSite,
         toggleTheme,
+        setThemePreference,
+        toggleDensity,
+        toggleSidebar,
+        setGuidedDemoOpen,
         setLanguage,
         setMode,
         updateState,
