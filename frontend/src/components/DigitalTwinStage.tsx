@@ -337,17 +337,17 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                 }}
               />
 
-              {/* Two-Group Glassmorphic Overlay Controls Bar */}
+              {/* Two-Group Glassmorphic Overlay Controls Bar (Horizontally Scrollable on Mobile) */}
               {(!compact || showFullControls) && (
-                <div className="absolute top-3 inset-x-3 z-10 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+                <div className="absolute top-2.5 sm:top-3 inset-x-2.5 sm:inset-x-3 z-10 flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-1.5 sm:gap-2 pointer-events-none">
                   {!compact ? (
-                    <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg pointer-events-auto">
+                    <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/84 backdrop-blur-md border border-slate-700/75 shadow-lg pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
                       {(["building", "solar", "battery", "wind", "ev", "grid"] as TwinNodeId[]).map((nid) => (
                         <button
                           key={nid}
                           type="button"
                           onClick={() => handleSelectAsset(nid, true)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-label transition-all ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-label whitespace-nowrap shrink-0 transition-all ${
                             selectedNode === nid
                               ? "bg-emerald-green text-on-emerald-green font-semibold shadow-sm"
                               : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
@@ -365,13 +365,13 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                   )}
 
                   {showFullControls && (
-                    <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto ml-auto">
+                    <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 pointer-events-auto sm:ml-auto overflow-x-auto no-scrollbar max-w-full">
                       {/* Sky & Weather Capsule */}
-                      <div className="flex items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg">
+                      <div className="flex items-center gap-1 p-1 rounded-full bg-[#091321]/84 backdrop-blur-md border border-slate-700/75 shadow-lg shrink-0">
                         <button
                           type="button"
                           onClick={() => setTimeOfDay((t) => TIME_ORDER[(TIME_ORDER.indexOf(t) + 1) % TIME_ORDER.length])}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize hover:bg-slate-800/80 transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize whitespace-nowrap hover:bg-slate-800/80 transition-colors"
                         >
                           <span className="material-symbols-outlined text-[13px] text-amber-warn" aria-hidden="true">
                             {timeOfDay === "night" ? "dark_mode" : timeOfDay === "day" ? "light_mode" : "wb_twilight"}
@@ -381,7 +381,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                         <button
                           type="button"
                           onClick={() => setWeather((w) => WEATHER_ORDER[(WEATHER_ORDER.indexOf(w) + 1) % WEATHER_ORDER.length])}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize hover:bg-slate-800/80 transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-slate-100 text-[11px] font-label capitalize whitespace-nowrap hover:bg-slate-800/80 transition-colors"
                         >
                           <span className="material-symbols-outlined text-[13px] text-cyan-accent" aria-hidden="true">
                             {weather === "clear" ? "wb_sunny" : weather === "cloudy" ? "cloud" : "rainy"}
@@ -391,7 +391,7 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
                       </div>
 
                       {/* Diagnostics & View Tools Capsule */}
-                      <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/82 backdrop-blur-md border border-slate-700/75 shadow-lg">
+                      <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 rounded-full bg-[#091321]/84 backdrop-blur-md border border-slate-700/75 shadow-lg shrink-0">
                         <button
                           type="button"
                           onClick={() => setTransparentWalls((v) => !v)}
@@ -574,33 +574,36 @@ export const DigitalTwinStage: React.FC<DigitalTwinStageProps> = ({
           <span className="font-mono text-mono-sm text-cyan-accent tabular-nums">Net {loadKw.toFixed(2)} kW</span>
         </div>
       ) : (
-        <div className="bg-dark-surface/95 backdrop-blur-md border-t border-dark-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
-          <div className="flex items-center gap-gutter-sm min-w-0">
-            <span className="material-symbols-outlined text-emerald-green text-[22px] shrink-0" aria-hidden="true">
+        <div className="bg-dark-surface/95 backdrop-blur-md border-t border-dark-outline-variant p-3.5 sm:p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-gutter-md">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-gutter-sm min-w-0">
+            <span className="material-symbols-outlined text-emerald-green text-[22px] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true">
               {activeInfo.icon}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="font-title text-title-md text-dark-on-surface truncate">{activeInfo.title}</p>
+                <p className="font-title text-title-md text-dark-on-surface">{activeInfo.title}</p>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-green/15 text-emerald-green text-[11px] font-label">
                   {activeInfo.status}
                 </span>
-                <Link to={activeInfo.route} className="text-label-sm text-cyan-accent hover:underline font-label">
-                  Inspect →
-                </Link>
               </div>
-              <p className="font-body text-body-sm text-dark-on-surface-variant truncate">{activeInfo.desc}</p>
+              <p className="font-body text-body-sm text-dark-on-surface-variant line-clamp-2 sm:truncate mt-0.5">{activeInfo.desc}</p>
             </div>
           </div>
-          <div className="flex items-center gap-gutter-lg shrink-0">
-            <div className="text-right">
-              <span className="block font-label text-label-sm text-dark-on-surface-variant">Asset Telemetry</span>
-              <span className="font-mono text-mono-md text-emerald-green tabular-nums">{activeInfo.metric}</span>
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-gutter-lg pt-2 sm:pt-0 border-t sm:border-t-0 border-dark-outline-variant/60 shrink-0">
+            <div className="sm:text-right">
+              <span className="block font-label text-[10px] sm:text-label-sm text-dark-on-surface-variant">Asset</span>
+              <span className="font-mono text-xs sm:text-mono-md text-emerald-green tabular-nums">{activeInfo.metric}</span>
             </div>
-            <div className="text-right">
-              <span className="block font-label text-label-sm text-dark-on-surface-variant">Building Load</span>
-              <span className="font-mono text-mono-md text-cyan-accent tabular-nums">{loadKw.toFixed(2)} kW</span>
+            <div className="sm:text-right">
+              <span className="block font-label text-[10px] sm:text-label-sm text-dark-on-surface-variant">Load</span>
+              <span className="font-mono text-xs sm:text-mono-md text-cyan-accent tabular-nums">{loadKw.toFixed(2)} kW</span>
             </div>
+            <Link
+              to={activeInfo.route}
+              className="inline-flex items-center justify-center sm:justify-end gap-1 px-3 py-1.5 rounded-full bg-cyan-accent/15 border border-cyan-accent/35 text-xs font-label text-cyan-accent hover:bg-cyan-accent/25 sm:bg-transparent sm:border-0 sm:p-0"
+            >
+              <span>Inspect →</span>
+            </Link>
           </div>
         </div>
       )}

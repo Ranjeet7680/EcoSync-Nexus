@@ -21,22 +21,23 @@ const AuthHeader: React.FC<{ backTo: string }> = ({ backTo }) => {
       <div className="flex items-center gap-gutter-sm">
         <Link
           to={backTo}
-          className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+          aria-label="Go back"
+          className="inline-flex items-center gap-gutter-xs px-2.5 sm:px-gutter-sm py-1.5 min-h-[38px] rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high shrink-0"
         >
           <span className="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_back</span>
-          <span>Back</span>
+          <span className="hidden sm:inline">Back</span>
         </Link>
-        <Link to="/welcome" className="flex items-center gap-gutter-sm rounded-md">
+        <Link to="/welcome" className="flex items-center gap-2 sm:gap-gutter-sm rounded-md min-w-0">
           <div className="rounded-md bg-light-surface-container-low px-2 py-1 border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
-            <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-7 w-auto object-contain" />
+            <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-6 sm:h-7 w-auto object-contain" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-headline text-title-md">EcoSync Nexus</span>
-            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nexora Team</span>
+          <div className="flex flex-col min-w-0">
+            <span className="font-headline text-title-md truncate">EcoSync Nexus</span>
+            <span className="font-body text-[11px] sm:text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Nexora Team</span>
           </div>
         </Link>
       </div>
-      <div className="flex items-center gap-gutter-sm">
+      <div className="flex items-center gap-1.5 sm:gap-gutter-sm shrink-0">
         <span
           role="status"
           className="hidden sm:inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
@@ -46,10 +47,11 @@ const AuthHeader: React.FC<{ backTo: string }> = ({ backTo }) => {
         </span>
         <Link
           to="/overview"
-          className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md"
+          className="inline-flex items-center gap-1.5 px-3 sm:px-gutter-md py-2 min-h-[38px] rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm sm:text-label-md whitespace-nowrap"
         >
           <span className="material-symbols-outlined text-body-lg text-emerald-green" aria-hidden="true">explore</span>
-          <span>Explore Demo</span>
+          <span className="hidden sm:inline">Explore Demo</span>
+          <span className="sm:hidden">Demo</span>
         </Link>
         <button
           type="button"

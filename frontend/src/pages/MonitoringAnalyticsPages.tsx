@@ -234,8 +234,11 @@ export const MonitoringPage: React.FC = () => {
       </div>
 
       {/* Historical Playback Scrubber */}
-      <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-4 py-2.5 flex items-center gap-4 text-xs">
-        <span className="font-label text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Playback Window:</span>
+      <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs">
+        <div className="flex items-center justify-between gap-2 sm:contents">
+          <span className="font-label text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Playback Window:</span>
+          <span className="font-mono text-cyan-accent shrink-0 sm:order-3">{playbackPct}% ({pts.length} pts)</span>
+        </div>
         <input
           type="range"
           min={15}
@@ -243,9 +246,8 @@ export const MonitoringPage: React.FC = () => {
           value={playbackPct}
           onChange={(e) => setPlaybackPct(Number(e.target.value))}
           aria-label="Historical telemetry playback scrubber"
-          className="flex-1 accent-[#10D99A]"
+          className="w-full min-w-0 sm:flex-1 accent-[#10D99A]"
         />
-        <span className="font-mono text-cyan-accent shrink-0">{playbackPct}% ({pts.length} pts)</span>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">

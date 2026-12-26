@@ -467,47 +467,58 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
         </header>
 
         {/* Mobile Sticky Compact Header */}
-        <header className="flex lg:hidden sticky top-0 z-20 backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm items-center justify-between gap-gutter-sm">
-          <Link to="/overview" className="flex items-center gap-gutter-sm min-w-0">
-            <div className="rounded-md bg-light-surface-container-low px-2 py-1 border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
-              <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-7 w-auto object-contain" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-headline text-title-md leading-tight truncate">EcoSync Nexus</span>
-              <span className="font-label text-[11px] text-light-primary dark:text-dark-primary">{dsMeta.label}</span>
-            </div>
-          </Link>
+        <header className="flex flex-col lg:hidden sticky top-0 z-20 backdrop-blur-xl bg-light-surface/90 dark:bg-dark-surface/90 border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-3.5 py-2.5 gap-2 shadow-[0_4px_20px_rgba(5,11,20,0.08)]">
+          <div className="flex items-center justify-between gap-2">
+            <Link to="/overview" className="flex items-center gap-2.5 min-w-0">
+              <div className="rounded-xl bg-white px-2 py-1 border border-light-outline-variant/60 dark:border-white/10 shadow-sm shrink-0">
+                <img src="/assets/ecosync-logo.png" alt="EcoSync Nexus Logo" className="h-6 w-auto object-contain" />
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="font-headline text-title-md font-bold leading-tight truncate">{heading}</span>
+                <span className="font-label text-[10px] text-light-primary dark:text-emerald-green flex items-center gap-1 truncate">
+                  <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${dsMeta.dot}`} aria-hidden="true" />
+                  <span className="truncate">{activeSite?.name || "Suryanagar"} · {dsMeta.label}</span>
+                </span>
+              </div>
+            </Link>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Open quick search"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
-            >
-              <span className="material-symbols-outlined text-[18px]">search</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open all modules menu"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
-            >
-              <span className="material-symbols-outlined text-[18px]">menu</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
-            >
-              <span className="material-symbols-outlined text-[18px]">{themeIcon}</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Link
+                to="/badges"
+                aria-label="Daily streak and badges"
+                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-[11px] font-semibold"
+              >
+                <span aria-hidden="true">🔥</span>
+                <span>{streakSummary.currentStreak}d</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Open quick search"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant active:scale-95 transition-transform"
+              >
+                <span className="material-symbols-outlined text-[18px]">search</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle theme"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant active:scale-95 transition-transform"
+              >
+                <span className="material-symbols-outlined text-[18px]">{themeIcon}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open all modules menu"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant active:scale-95 transition-transform"
+              >
+                <span className="material-symbols-outlined text-[18px]">menu</span>
+              </button>
+            </div>
           </div>
-        </header>
 
-        {/* Mobile Environment Switcher Pills */}
-        <div className="lg:hidden px-gutter-md pt-gutter-md">
+          {/* Mobile Environment Switcher Pills */}
           <div
             role="tablist"
             aria-label="Environment switcher mobile"
@@ -522,24 +533,31 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                   type="button"
                   aria-selected={active}
                   onClick={() => setActiveSite(tab.id)}
-                  className={`inline-flex items-center justify-center gap-1 py-2 px-2 rounded-full font-label text-label-sm ${
+                  className={`relative inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-full font-label text-[11px] transition-colors ${
                     active
-                      ? "bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface"
+                      ? "text-light-on-surface dark:text-dark-on-surface font-semibold"
                       : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
                   }`}
                 >
-                  <span className={`material-symbols-outlined text-[15px] ${active ? "text-light-primary dark:text-dark-primary" : ""}`} aria-hidden="true">
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-env-pill"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high border border-emerald-green/35 shadow-sm"
+                    />
+                  )}
+                  <span className={`relative z-10 material-symbols-outlined text-[14px] ${active ? "text-light-primary dark:text-dark-primary" : ""}`} aria-hidden="true">
                     {tab.icon}
                   </span>
-                  <span className="truncate">{tab.mobileLabel}</span>
+                  <span className="relative z-10 truncate">{tab.mobileLabel}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 p-gutter-md lg:p-page-margin max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-md lg:gap-gutter-lg">
+        <main className="flex-1 px-3.5 py-4 lg:p-page-margin max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-md lg:gap-gutter-lg">
           {children}
         </main>
       </div>
@@ -547,7 +565,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
       {/* Mobile Fixed 5-Tab Bottom Navigation Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur-md bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/90 border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm pt-2 pb-safe grid grid-cols-5 gap-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur-xl bg-light-surface-container-low/92 dark:bg-dark-surface-container-low/92 border-t border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-2 pt-1.5 pb-safe grid grid-cols-5 gap-1 shadow-[0_-8px_24px_rgba(5,11,20,0.16)]"
       >
         {[
           { path: "/overview", label: "Home", icon: "home" },
@@ -560,19 +578,19 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
             key={tab.path}
             to={tab.path}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center min-h-[44px] gap-0.5 ${
+              `relative flex flex-col items-center justify-center min-h-[48px] rounded-2xl gap-0.5 active:scale-95 transition-all ${
                 isActive
-                  ? "text-light-primary dark:text-dark-primary"
+                  ? "bg-emerald-green/14 text-light-primary dark:text-emerald-green font-semibold"
                   : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <span className={`material-symbols-outlined text-[22px] ${isActive ? "icon-filled" : ""}`} aria-hidden="true">
+                <span className={`material-symbols-outlined text-[21px] ${isActive ? "icon-filled" : ""}`} aria-hidden="true">
                   {tab.icon}
                 </span>
-                <span className="font-label text-label-sm">{tab.label}</span>
+                <span className="font-label text-[10px] leading-tight">{tab.label}</span>
               </>
             )}
           </NavLink>
@@ -719,49 +737,65 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                 <span>Start Guided Demo (3m Tour)</span>
               </button>
 
-              <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container">
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm truncate">
-                    {authenticated && user ? `${user.full_name} (${user.email})` : "Exploring Demo Mode"}
-                  </span>
-                  <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {authenticated ? "Authenticated session active" : "Optional account sign-in"}
-                  </span>
+              <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="Profile Avatar" className="w-9 h-9 rounded-full object-cover border border-emerald-green/50 shrink-0" />
+                    ) : (
+                      <span className="w-9 h-9 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center shrink-0">
+                        {(user?.full_name || "R").slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-label text-label-sm truncate">
+                        {authenticated && user ? user.full_name : "Exploring Demo Mode"}
+                      </span>
+                      <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                        {authenticated && user ? user.email : "Optional account sign-in"}
+                      </span>
+                    </div>
+                  </div>
+                  <Link
+                    to="/badges"
+                    onClick={() => setDrawerOpen(false)}
+                    title="Daily Streak & 50 Achievement Badges"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs shrink-0"
+                  >
+                    <span aria-hidden="true">🔥</span>
+                    <span>{streakSummary.currentStreak}d</span>
+                  </Link>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Link to="/welcome" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm">
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <Link
+                    to="/welcome"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center justify-center py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm"
+                  >
                     Welcome
                   </Link>
                   <Link
-              to="/badges"
-              title="Daily Streak & 50 Achievement Badges"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-warn/15 border border-amber-warn/40 text-amber-warn font-mono text-xs hover:bg-amber-warn/25"
-            >
-              <span aria-hidden="true">🔥</span>
-              <span>{streakSummary.currentStreak}d</span>
-            </Link>
-
-            <Link
-              to="/profile"
-              title="Operator Profile & AI DP"
-              className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-emerald-green/50"
-            >
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="Profile Avatar" className="w-7 h-7 rounded-full object-cover" />
-              ) : (
-                <span className="w-7 h-7 rounded-full bg-emerald-green/20 text-emerald-green font-mono text-xs flex items-center justify-center">
-                  {(user?.full_name || "R").slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <span className="text-xs font-label max-w-[90px] truncate">{user?.full_name || "Profile"}</span>
-            </Link>
-
-            {authenticated ? (
-                    <Link to="/logout" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm">
+                    to="/profile"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center justify-center py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm"
+                  >
+                    Profile
+                  </Link>
+                  {authenticated ? (
+                    <Link
+                      to="/logout"
+                      onClick={() => setDrawerOpen(false)}
+                      className="flex items-center justify-center py-2 rounded-full border border-rose-alert/40 text-rose-alert font-label text-label-sm"
+                    >
                       Logout
                     </Link>
                   ) : (
-                    <Link to="/login" onClick={() => setDrawerOpen(false)} className="px-3 py-1.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm">
+                    <Link
+                      to="/login"
+                      onClick={() => setDrawerOpen(false)}
+                      className="flex items-center justify-center py-2 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-sm font-semibold"
+                    >
                       Sign In
                     </Link>
                   )}

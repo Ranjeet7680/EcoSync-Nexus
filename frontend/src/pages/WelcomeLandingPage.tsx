@@ -415,7 +415,7 @@ export const WelcomeLandingPage: React.FC = () => {
         </div>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+          <div className="lg:hidden border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/95 dark:bg-dark-surface-container-low/95 backdrop-blur-xl p-gutter-md flex flex-col gap-1.5 shadow-2xl">
             {[
               ["#home", "Home"],
               ["#features", "Features"],
@@ -424,15 +424,20 @@ export const WelcomeLandingPage: React.FC = () => {
               ["#calculator", "Savings"],
               ["#faq", "FAQ"],
             ].map(([href, label]) => (
-              <a key={href} href={href} onClick={() => setMobileMenuOpen(false)} className="py-2 font-label text-label-lg">
+              <a
+                key={href}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center min-h-[44px] px-3 rounded-xl font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors"
+              >
                 {label}
               </a>
             ))}
-            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <Link to="/login" className="inline-flex items-center justify-center py-2.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
+            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-sm mt-1 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="inline-flex items-center justify-center min-h-[44px] py-2.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md">
                 Sign In
               </Link>
-              <Link to="/register" className="inline-flex items-center justify-center py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+              <Link to="/register" onClick={() => setMobileMenuOpen(false)} className="inline-flex items-center justify-center min-h-[44px] py-2.5 rounded-full bg-emerald-green text-on-emerald-green font-label text-label-md font-semibold">
                 Get Started
               </Link>
             </div>
@@ -516,16 +521,16 @@ export const WelcomeLandingPage: React.FC = () => {
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050B14]/45 via-transparent to-[#050B14]/20"
                 />
 
-                <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700/80 shadow-lg">
-                  <span className="w-2 h-2 rounded-full bg-emerald-green shadow-[0_0_8px_#10D99A]" aria-hidden="true" />
-                  <span className="font-mono text-xs font-medium text-[#F4F8FF] tabular-nums">
+                <div className="absolute top-2.5 left-2.5 sm:top-5 sm:left-5 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700/80 shadow-lg">
+                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-green shadow-[0_0_8px_#10D99A]" aria-hidden="true" />
+                  <span className="font-mono text-[10px] sm:text-xs font-medium text-[#F4F8FF] tabular-nums">
                     Solar +{heroSnapshot.solar_kw.toFixed(2)} kW
                   </span>
                 </div>
 
-                <div className="absolute bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700/80 shadow-lg">
-                  <span className="w-2 h-2 rounded-full bg-cyan-accent shadow-[0_0_8px_#00D9FF]" aria-hidden="true" />
-                  <span className="font-mono text-xs font-medium text-[#F4F8FF] tabular-nums">
+                <div className="absolute bottom-2.5 right-2.5 sm:bottom-5 sm:right-5 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#091321]/85 backdrop-blur-md border border-slate-700/80 shadow-lg">
+                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-cyan-accent shadow-[0_0_8px_#00D9FF]" aria-hidden="true" />
+                  <span className="font-mono text-[10px] sm:text-xs font-medium text-[#F4F8FF] tabular-nums">
                     Microgrid Sync · {heroSnapshot.grid_independence_pct}% Independent
                   </span>
                 </div>
