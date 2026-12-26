@@ -905,7 +905,7 @@ function buildTelemetrySeries(rawSite: RawDemoSite, rangeKey: string, tickOffset
       building_load_kw: Number(Math.max(0.2, base.load_kw + jitter * 0.7).toFixed(2)),
       grid_import_kw: Number(Math.max(0, base.grid_import_kw).toFixed(2)),
       grid_export_kw: Number(Math.max(0, base.grid_export_kw).toFixed(2)),
-      battery_soc_pct: base.battery_soc_end_pct,
+      battery_soc_pct: Number(base.battery_soc_end_pct ?? 74),
       irradiance_wm2: base.solar_kw > 0 ? Math.round((base.solar_kw / Math.max(1, rawSite.pv_capacity_kw)) * 880) : 0,
       temp_c: Number((22 + Math.sin((hrNum / 24) * Math.PI) * 7).toFixed(1)),
       voltage_ln_v: Number((229.6 + Math.sin(i * 0.8) * 1.4).toFixed(1)),
@@ -1304,7 +1304,11 @@ export async function handleStaticApi(path: string, init?: RequestInit): Promise
         heatmap,
         daily: dailySlice,
         category_breakdown: Object.entries(catTotals).map(([category, kw]) => ({ category, kw })),
-        room_breakdown: Object.entries(roomTotals).map(([room, kw]) => ({ room, kw })),
+        room_breakdown: Object.entries(roomTotals).map(([room, kw]) => ({
+          room,
+          kw,
+          daily_cost: Number((kw * 6.5 * 7.0).toFixed(2)),
+        })),
         sankey: {
           nodes: [
             { name: "Rooftop Solar" },

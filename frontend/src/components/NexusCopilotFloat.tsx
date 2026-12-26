@@ -105,15 +105,17 @@ export const NexusCopilotFloat: React.FC = () => {
 
   return (
     <>
-      <button
+      <motion.button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Open Nexus AI Copilot"
-        className="fixed bottom-20 lg:bottom-6 right-5 z-40 w-13 h-13 px-4 py-3 rounded-full bg-gradient-to-tr from-emerald-green to-cyan-accent text-on-emerald-green font-label text-label-sm shadow-xl flex items-center gap-2 hover:scale-105 active:scale-95 transition-transform"
+        whileHover={{ scale: 1.04, y: -2 }}
+        whileTap={{ scale: 0.96 }}
+        className="fixed bottom-20 lg:bottom-5 right-5 z-40 px-4 py-2.5 rounded-full bg-gradient-to-tr from-emerald-green to-cyan-accent text-on-emerald-green font-label text-label-sm font-semibold shadow-[0_10px_28px_rgba(16,217,154,0.28)] ring-1 ring-white/25 flex items-center gap-2"
       >
-        <span className="material-symbols-outlined text-[20px] animate-orb-pulse" aria-hidden="true">auto_awesome</span>
+        <span className="material-symbols-outlined text-[19px] animate-orb-pulse" aria-hidden="true">auto_awesome</span>
         <span className="hidden sm:inline">Nexus AI</span>
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {open && (

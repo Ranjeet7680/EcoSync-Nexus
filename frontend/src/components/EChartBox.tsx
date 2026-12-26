@@ -40,7 +40,19 @@ export const EChartBox: React.FC<EChartBoxProps> = ({
 
   useEffect(() => {
     if (chartRef.current) {
-      chartRef.current.setOption(option, { notMerge: true });
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      chartRef.current.setOption(
+        {
+          animation: !reducedMotion,
+          animationDuration: 620,
+          animationDurationUpdate: 360,
+          animationEasing: "cubicOut",
+          ...option,
+        },
+        { notMerge: true },
+      );
     }
   }, [option]);
 

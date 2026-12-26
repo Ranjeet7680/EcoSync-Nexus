@@ -127,13 +127,14 @@ const AnimatedNumber: React.FC<{ value: number; decimals?: number; prefix?: stri
 
 const MiniSparkline: React.FC<{ values: number[]; color: string }> = ({ values, color }) => {
   const pts = useMemo(() => {
-    if (!values.length) return "0,14 56,14";
-    const min = Math.min(...values);
-    const max = Math.max(...values);
+    const clean = values.filter((v) => typeof v === "number" && Number.isFinite(v));
+    if (clean.length < 2) return "0,14 56,14";
+    const min = Math.min(...clean);
+    const max = Math.max(...clean);
     const span = Math.max(0.01, max - min);
-    return values
+    return clean
       .map((v, idx) => {
-        const x = (idx / Math.max(1, values.length - 1)) * 56;
+        const x = (idx / Math.max(1, clean.length - 1)) * 56;
         const y = 20 - ((v - min) / span) * 16;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
@@ -311,10 +312,10 @@ export const OverviewPage: React.FC = () => {
   const tariffsList = useMemo(() => (Array.isArray(tariffsQuery.data) ? tariffsQuery.data : []), [tariffsQuery.data]);
   const rulesList = useMemo(() => (Array.isArray(rulesQuery.data) ? rulesQuery.data : []), [rulesQuery.data]);
 
-  const loadSeries = telemetryPts.slice(-12).map((p) => p.building_load_kw);
-  const solarSeries = telemetryPts.slice(-12).map((p) => p.solar_kw);
-  const socSeries = telemetryPts.slice(-12).map((p) => p.battery_soc_pct);
-  const peakDemandKw = telemetryPts.length ? Math.max(...telemetryPts.map((p) => p.building_load_kw), loadKw) : loadKw * 1.18;
+  const loadSeries = telemetryPts.slice(-12).map((p) => p.building_load_kw ?? 0);
+  const solarSeries = telemetryPts.slice(-12).map((p) => p.solar_kw ?? 0);
+  const socSeries = telemetryPts.slice(-12).map((p) => p.battery_soc_pct ?? 74);
+  const peakDemandKw = telemetryPts.length ? Math.max(...telemetryPts.map((p) => p.building_load_kw ?? 0), loadKw) : loadKw * 1.18;
 
   const kpiSecondary = [
     {
@@ -346,7 +347,7 @@ export const OverviewPage: React.FC = () => {
       decimals: 2,
       delta: gridExp > 0 ? "Net Exporter" : "Balanced Draw",
       color: gridExp > 0 ? "#10D99A" : "#FFB547",
-      spark: telemetryPts.slice(-12).map((p) => p.grid_export_kw - p.grid_import_kw),
+      spark: telemetryPts.slice(-12).map((p) => (p.grid_export_kw ?? 0) - (p.grid_import_kw ?? 0)),
       to: "/microgrid",
       tip: "Bidirectional utility transformer flow",
     },
@@ -683,7 +684,7 @@ export const OverviewPage: React.FC = () => {
                         <span className="font-mono text-cyan-accent shrink-0">{(dev.current_kw ?? 0).toFixed(2)} kW</span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                        <div className="h-full bg-emerald-green rounded-full" style={{ width: `${Math.max(4, barPct)}%` }} />
+                        <div className="h-full bg-emerald-green rounded-full transition-all duration-700 ease-out" style={{ width: `${Math.max(4, barPct)}%` }} />
                       </div>
                     </Link>
                     <button
@@ -794,7 +795,7 @@ export const OverviewPage: React.FC = () => {
                     <span className="font-mono text-emerald-green">{pct}%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
-                    <div className="h-full bg-emerald-green rounded-full" style={{ width: `${pct}%` }} />
+                    <div className="h-full bg-emerald-green rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
@@ -877,7 +878,7 @@ export const OverviewPage: React.FC = () => {
         <Link
           to="/analytics"
           title="Percentage of site energy served without importing from utility grid"
-          className="overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-emerald-green/50 transition-colors"
+          className="eco-card relative overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-emerald-green/50"
         >
           <div className="min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
@@ -894,7 +895,7 @@ export const OverviewPage: React.FC = () => {
         <Link
           to="/solar"
           title="Live rooftop PV array AC power delivered via inverter"
-          className="overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-emerald-green/50 transition-colors"
+          className="eco-card relative overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-emerald-green/50"
         >
           <div className="min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
@@ -913,7 +914,7 @@ export const OverviewPage: React.FC = () => {
         <Link
           to="/battery"
           title="Industrial LiFePO4 BESS State of Charge & instantaneous flow"
-          className="overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-cyan-accent/50 transition-colors"
+          className="eco-card relative overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-cyan-accent/50"
         >
           <div className="min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
@@ -932,7 +933,7 @@ export const OverviewPage: React.FC = () => {
         <Link
           to="/bills"
           title="Projected billing cycle charge incorporating net metering & TOU rates"
-          className="overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-electric-blue/50 transition-colors"
+          className="eco-card relative overflow-hidden rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-2 hover:border-electric-blue/50"
         >
           <div className="min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
@@ -954,7 +955,7 @@ export const OverviewPage: React.FC = () => {
             key={item.label}
             to={item.to}
             title={item.tip}
-            className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2.5 flex items-center justify-between gap-2 hover:border-cyan-accent/40 transition-colors"
+            className="eco-card rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2.5 flex items-center justify-between gap-2 hover:border-cyan-accent/40"
           >
             <div className="min-w-0">
               <span className="block text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">

@@ -4,6 +4,7 @@ import { MotionConfig, motion } from "framer-motion";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { EcoSyncProvider } from "./context/EcoSyncContext";
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { WelcomeLandingPage } from "./pages/WelcomeLandingPage";
 
 const lazyPage = <T extends Record<string, unknown>, K extends keyof T>(
@@ -85,15 +86,17 @@ const DashboardShellRoute: React.FC = () => {
   const location = useLocation();
   return (
     <LayoutShell>
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
-        className="flex flex-col gap-gutter-md lg:gap-gutter-lg"
-      >
-        <Outlet />
-      </motion.div>
+      <RouteErrorBoundary resetKey={location.pathname}>
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="eco-stagger flex flex-col gap-gutter-md lg:gap-gutter-lg"
+        >
+          <Outlet />
+        </motion.div>
+      </RouteErrorBoundary>
     </LayoutShell>
   );
 };
@@ -105,6 +108,7 @@ export const App: React.FC = () => {
         <BrowserRouter>
           <AuthProvider>
             <EcoSyncProvider>
+              <RouteErrorBoundary>
               <Suspense fallback={<RouteFallback />}>
               <Routes>
                 {/* Public Stitch Landing & Auth Screens (Standalone Full-Screen Views) */}
@@ -164,6 +168,7 @@ export const App: React.FC = () => {
                 <Route path="*" element={<Navigate to="/welcome" replace />} />
               </Routes>
               </Suspense>
+              </RouteErrorBoundary>
             </EcoSyncProvider>
           </AuthProvider>
         </BrowserRouter>

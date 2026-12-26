@@ -179,22 +179,29 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                 to={item.path}
                 title={sidebarCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `relative flex items-center ${sidebarCollapsed ? "justify-center px-2" : "gap-gutter-sm px-gutter-md"} py-2.5 rounded-full font-label text-label-md transition-all duration-state-change ${
+                  `group relative flex items-center ${sidebarCollapsed ? "justify-center px-2" : "gap-gutter-sm px-gutter-md"} py-2.5 rounded-full font-label text-label-md transition-colors duration-state-change ${
                     isActive
-                      ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+                      ? "text-light-on-primary-container dark:text-dark-on-primary-container font-semibold"
                       : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface"
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-light-primary-container dark:bg-dark-primary-container border border-emerald-green/35"
+                      />
+                    )}
                     <span
-                      className={`material-symbols-outlined text-[18px] ${isActive ? "icon-filled" : ""}`}
+                      className={`relative z-10 material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:scale-110 ${isActive ? "icon-filled" : ""}`}
                       aria-hidden="true"
                     >
                       {item.icon}
                     </span>
-                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                    {!sidebarCollapsed && <span className="relative z-10 truncate">{item.label}</span>}
                   </>
                 )}
               </NavLink>
@@ -276,22 +283,22 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-28 lg:pb-20">
         {/* Desktop Sticky Header */}
-        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-md bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin py-gutter-md flex-wrap items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-md">
-            <div>
-              <h1 className="font-headline text-headline-md">{heading}</h1>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-xl bg-light-surface/85 dark:bg-dark-surface/85 border-b border-light-outline-variant/80 dark:border-dark-outline-variant/80 px-page-margin py-3 items-center justify-between gap-3 shadow-[0_6px_24px_rgba(5,11,20,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="min-w-0">
+              <h1 className="font-headline text-headline-md tracking-tight truncate">{heading}</h1>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                 {sub}
               </p>
             </div>
             <span
               role="status"
               title="Active telemetry source"
-              className="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-emerald-green/30 font-label text-[11px] whitespace-nowrap shrink-0"
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${dsMeta.dot}`} aria-hidden="true" />
+              <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${dsMeta.dot}`} aria-hidden="true" />
               <span>
                 {dsMeta.label}
                 {mode === "reference" ? " · Reference" : ""}
@@ -299,11 +306,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
             </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
             <div
               role="tablist"
               aria-label="Environment switcher"
-              className="inline-flex items-center p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-1"
+              className="inline-flex items-center p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-0.5"
             >
               {envTabs.map((tab) => {
                 const active = activeSiteId === tab.id;
@@ -314,21 +321,28 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveSite(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm transition-colors duration-state-change ${
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors duration-state-change ${
                       active
-                        ? "bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface"
+                        ? "text-light-on-surface dark:text-dark-on-surface font-semibold"
                         : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
                     }`}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="desktop-env-pill"
+                        transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high border border-emerald-green/30 shadow-sm"
+                      />
+                    )}
                     <span
-                      className={`material-symbols-outlined text-[15px] ${
+                      className={`relative z-10 material-symbols-outlined text-[15px] ${
                         active ? "text-light-primary dark:text-dark-primary" : ""
                       }`}
                       aria-hidden="true"
                     >
                       {tab.icon}
                     </span>
-                    <span>{tab.label}</span>
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}
@@ -337,10 +351,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ title, subtitle, child
             <button
               type="button"
               onClick={() => setGuidedDemoOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-cyan-accent/15 border border-cyan-accent/40 text-cyan-accent font-label text-label-sm hover:bg-cyan-accent/25 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-full bg-cyan-accent/12 border border-cyan-accent/35 text-cyan-accent font-label text-label-sm hover:bg-cyan-accent/20 transition-colors whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">play_circle</span>
-              <span>Start Guided Demo</span>
+              <span>Guided Demo</span>
             </button>
 
             <button

@@ -257,7 +257,7 @@ export const MonitoringPage: React.FC = () => {
           { label: "Voltage / Freq", val: `${(latestPt?.voltage_ln_v ?? 230.0).toFixed(1)} V · ${(latestPt?.frequency_hz ?? 50.0).toFixed(2)} Hz`, cls: "text-light-on-surface dark:text-dark-on-surface" },
           { label: "PF / Reactive", val: `PF ${(latestPt?.power_factor ?? 0.95).toFixed(2)} · ${reactiveKvar} kVAR`, cls: "text-amber-warn" },
         ].map((m) => (
-          <div key={m.label} className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4">
+          <div key={m.label} className="eco-card rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 hover:border-cyan-accent/40">
             <span className="block text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{m.label}</span>
             <span className={`font-mono text-mono-md tabular-nums ${m.cls}`}>{m.val}</span>
           </div>
@@ -505,15 +505,21 @@ export const AnalyticsPage: React.FC = () => {
         <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
           <h2 className="font-headline text-title-lg mb-3">Room & Zone Cost Breakdown</h2>
           <div className="flex flex-col gap-2">
-            {filteredRooms.map((r) => (
-              <div key={r.room} className="flex items-center justify-between p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container text-xs">
-                <span className="font-medium">{r.room}</span>
-                <div className="flex items-center gap-4 font-mono">
-                  <span className="text-cyan-accent">{r.kw.toFixed(2)} kW</span>
-                  <span className="text-emerald-green">{sym}{r.daily_cost.toFixed(2)}/day</span>
+            {filteredRooms.map((r) => {
+              const dailyCost = r.daily_cost ?? Number((r.kw * 6.5 * (snapshot?.active_tariff_rate ?? 7)).toFixed(2));
+              return (
+                <div
+                  key={r.room}
+                  className="eco-card flex items-center justify-between p-3 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-transparent hover:border-emerald-green/35 text-xs"
+                >
+                  <span className="font-medium">{r.room}</span>
+                  <div className="flex items-center gap-4 font-mono tabular-nums">
+                    <span className="text-cyan-accent">{(r.kw ?? 0).toFixed(2)} kW</span>
+                    <span className="text-emerald-green">{sym}{dailyCost.toFixed(2)}/day</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
         <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col justify-between">

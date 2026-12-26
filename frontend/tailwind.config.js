@@ -14,6 +14,8 @@ export default {
         "purple-accent": "#9466FF",
         "success": "#10D99A",
         "warning": "#FFB547",
+        "amber-warn": "#FFB547",
+        "on-amber-warn": "#271700",
         "error": "#FF5263",
         "rose-alert": "#FF5263",
         "sky-blue": "#397BFF",
